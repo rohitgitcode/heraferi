@@ -150,7 +150,9 @@ export default function GazetteCard({ room, onLeaveRoom, addToast }) {
         )}
 
         <footer className="gazette-footer-stamp">
-          <span>HERAPHERI CLUB ARCHIVE</span>
+          <span className="gazette-press-credit">
+            PRINTED AT HERAPHERI PRESS • ENGINEERED BY ROHIT
+          </span>
           <span>{room.totalRounds} ROUNDS CONCLUDED</span>
         </footer>
       </article>

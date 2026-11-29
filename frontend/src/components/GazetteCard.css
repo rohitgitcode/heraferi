@@ -243,12 +243,18 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
+  flex-wrap: wrap;
   gap: 8px;
   font-family: var(--font-mono);
-  font-size: 0.68rem;
+  font-size: 0.66rem;
   letter-spacing: 0.08em;
   text-transform: uppercase;
   color: var(--text-muted);
+}
+
+.gazette-press-credit {
+  color: var(--accent-brass);
+  font-weight: 700;
 }
 
 /* Action Buttons (Excluded from PNG Snapshot) */

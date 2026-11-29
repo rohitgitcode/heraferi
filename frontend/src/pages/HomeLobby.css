@@ -289,6 +289,32 @@
     color: var(--text-secondary);
 }
 
+/* Subtle Vintage Creator Plaque */
+.club-creator-plaque {
+    margin-top: 28px;
+    padding-top: 18px;
+    border-top: 1px solid var(--border-subtle);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
+    font-family: var(--font-mono);
+    font-size: 0.78rem;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--text-muted);
+}
+
+.plaque-ornament {
+    color: var(--accent-brass);
+    font-size: 0.65rem;
+}
+
+.plaque-author {
+    color: var(--accent-brass);
+    font-weight: 700;
+}
+
 /* Responsive Breakpoints */
 @media (max-width: 860px) {
     .lobby-grid {

@@ -286,6 +286,15 @@ export default function HomeLobby({ onCreateRoom, onJoinRoom, addToast }) {
                     </p>
                 </div>
             </section>
+
+            {/* Vintage Club Creator Plaque */}
+            <footer className="club-creator-plaque">
+                <span className="plaque-ornament" aria-hidden="true">◆</span>
+                <span>
+                    Crafted &amp; Engineered by <strong className="plaque-author">Rohit</strong>
+                </span>
+                <span className="plaque-ornament" aria-hidden="true">◆</span>
+            </footer>
         </main>
     );
 }

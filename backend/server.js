@@ -22,8 +22,8 @@ app.use(cors({
 app.use(express.json());
 
 // REST API Routes
-app.get('/health', (req, res) => {
-  res.status(200).json({ success: true, status: 'OK', game: 'HeraPheri Club Server' });
+app.get(['/', '/health', '/api/health'], (req, res) => {
+  res.status(200).json({ status: 'ok', project: 'HeraPheri Club', creator: 'Rohit' });
 });
 app.use('/api/rooms', roomRoutes);
 app.use('/api/matches', matchRoutes);
