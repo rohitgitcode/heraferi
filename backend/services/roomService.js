@@ -1,3 +1,5 @@
+const { GAME_CONFIG } = require('../constants/gameEnums');
+
 const rooms = new Map();
 
 function generateUniqueCode() {
@@ -10,9 +12,16 @@ function generateUniqueCode() {
 }
 
 class RoomService {
-  createRoom({ hostName, mode = 'group' }) {
+  createRoom({ hostName, mode = 'group', roundSeconds }) {
     const roomCode = generateUniqueCode();
     const is1v1 = mode === '1v1';
+    const parsedDuration = Number(roundSeconds);
+    const validRoundSeconds =
+      Number.isInteger(parsedDuration) &&
+      parsedDuration >= GAME_CONFIG.MIN_ROUND_SECONDS &&
+      parsedDuration <= GAME_CONFIG.MAX_ROUND_SECONDS
+        ? parsedDuration
+        : GAME_CONFIG.ROUND_SECONDS;
 
     const room = {
       roomCode,
@@ -22,6 +31,7 @@ class RoomService {
       maxPlayers: is1v1 ? 2 : 7,
       totalRounds: is1v1 ? 5 : 6,
       currentRound: 0,
+      roundSeconds: validRoundSeconds,
       startingCash: is1v1 ? 1500 : 1000,
       players: [],
       roundData: null,
@@ -32,7 +42,7 @@ class RoomService {
 
     rooms.set(roomCode, room);
 
-    // REST API se bane hue rooms agar 10 minute tak join na hon toh memory leak se bachane ke liye auto-clean
+    // Auto-clean rooms created via REST API if no player joins within 10 minutes
     setTimeout(() => {
       const existing = rooms.get(roomCode);
       if (existing && existing.players.length === 0) {
@@ -45,7 +55,8 @@ class RoomService {
   }
 
   getRoomByCode(roomCode) {
-    return rooms.get(roomCode.toUpperCase()) || null;
+    if (typeof roomCode !== 'string') return null;
+    return rooms.get(roomCode.trim().toUpperCase()) || null;
   }
 
   checkRoomAvailability(roomCode) {
@@ -87,7 +98,14 @@ class RoomService {
       cash: room.startingCash,
       powerUsed: false,
       boxesWon: [],
-      stats: { bombsHit: 0, jackpotsWon: 0, totalSpent: 0 }
+      stats: {
+        bombsWon: 0,
+        jackpotsWon: 0,
+        totalSpent: 0,
+        bluffMessagesCount: 0,
+        successfulBluffs: 0,
+        stealsInflicted: []
+      }
     };
 
     room.players.push(newPlayer);
@@ -122,6 +140,7 @@ class RoomService {
       maxPlayers: room.maxPlayers,
       totalRounds: room.totalRounds,
       currentRound: room.currentRound,
+      roundSeconds: room.roundSeconds,
       players: room.players,
       roundData: room.roundData
         ? {
@@ -139,3 +158,5 @@ class RoomService {
 }
 
 module.exports = new RoomService();
+
+// we used map means active rams are stored in  RAM , used santitization so that insider info cant be expose in dev tools 

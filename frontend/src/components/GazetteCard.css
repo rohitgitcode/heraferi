@@ -1,0 +1,278 @@
+/* ==========================================================================
+   The Club Gazette — Vintage Mumbai Evening Newspaper Front-Page Card
+   ========================================================================== */
+
+.gazette-wrapper {
+  width: 100%;
+  max-width: 580px;
+  margin: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+/* Printable / Shareable Front Page Sheet */
+.gazette-sheet {
+  background-color: var(--bg-surface);
+  border: 2px solid var(--accent-brass);
+  border-radius: var(--radius-lg);
+  padding: 24px 24px 20px;
+  box-shadow: var(--shadow-card);
+  color: var(--text-primary);
+  text-align: left;
+  position: relative;
+}
+
+.gazette-sheet::before {
+  content: '';
+  position: absolute;
+  inset: 6px;
+  border: 1px solid var(--border-strong);
+  border-radius: calc(var(--radius-lg) - 5px);
+  pointer-events: none;
+}
+
+/* Newspaper Masthead */
+.gazette-masthead {
+  text-align: center;
+  border-bottom: 3px double var(--accent-brass);
+  padding-bottom: 14px;
+  margin-bottom: 16px;
+}
+
+.gazette-dateline {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+  font-family: var(--font-mono);
+  font-size: 0.7rem;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--text-secondary);
+  border-top: 1px solid var(--border-strong);
+  border-bottom: 1px solid var(--border-strong);
+  padding: 5px 4px;
+  margin-bottom: 10px;
+}
+
+.gazette-paper-title {
+  font-family: var(--font-display);
+  font-size: 2rem;
+  font-weight: 800;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: var(--accent-brass);
+  line-height: 1.05;
+}
+
+.gazette-paper-sub {
+  margin-top: 4px;
+  font-size: 0.75rem;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--text-secondary);
+}
+
+/* Front Page Lead Headline */
+.gazette-lead {
+  padding-bottom: 16px;
+  margin-bottom: 16px;
+  border-bottom: 1px solid var(--border-strong);
+  text-align: center;
+}
+
+.gazette-breaking-tag {
+  display: inline-block;
+  padding: 3px 10px;
+  margin-bottom: 8px;
+  border-radius: var(--radius-pill);
+  background-color: var(--accent-brass-muted);
+  border: 1px solid var(--accent-brass);
+  color: var(--accent-brass);
+  font-family: var(--font-mono);
+  font-size: 0.68rem;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+
+.gazette-headline {
+  font-family: var(--font-display);
+  font-size: 1.45rem;
+  font-weight: 700;
+  line-height: 1.25;
+  color: var(--text-primary);
+}
+
+/* Section Headers */
+.gazette-section-label {
+  font-family: var(--font-mono);
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--accent-brass);
+  margin-bottom: 10px;
+}
+
+/* Podium Standings */
+.gazette-standings {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-bottom: 18px;
+}
+
+.gazette-standing-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 10px 14px;
+  background-color: var(--bg-canvas);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-md);
+}
+
+.gazette-standing-row.rank-1 {
+  border-color: var(--accent-brass);
+  background-color: var(--accent-brass-muted);
+}
+
+.gazette-player-left {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.gazette-rank-num {
+  font-family: var(--font-mono);
+  font-weight: 700;
+  font-size: 0.88rem;
+  color: var(--accent-brass);
+}
+
+.gazette-player-name {
+  font-weight: 700;
+  font-size: 0.95rem;
+  color: var(--text-primary);
+}
+
+.gazette-player-cash {
+  font-family: var(--font-mono);
+  font-weight: 700;
+  font-size: 0.95rem;
+  color: var(--text-primary);
+}
+
+/* Comedy Awards Grid */
+.gazette-awards-section {
+  border-top: 1px solid var(--border-strong);
+  padding-top: 14px;
+  margin-bottom: 14px;
+}
+
+.gazette-awards-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+  gap: 10px;
+}
+
+.gazette-award-badge {
+  background-color: var(--bg-canvas);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-md);
+  padding: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.gazette-award-badge.award-bomb {
+  border-color: var(--status-bomb);
+  background-color: var(--status-bomb-bg);
+}
+
+.gazette-award-badge.award-bluff {
+  border-color: var(--accent-brass);
+  background-color: var(--accent-brass-muted);
+}
+
+.gazette-award-badge.award-fool {
+  border-color: var(--status-warning);
+  background-color: rgba(243, 156, 18, 0.12);
+}
+
+.gazette-award-top {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.74rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--accent-brass);
+}
+
+.gazette-award-badge.award-bomb .gazette-award-top {
+  color: var(--status-bomb);
+}
+
+.gazette-award-badge.award-fool .gazette-award-top {
+  color: var(--status-warning);
+}
+
+.gazette-award-winner {
+  font-family: var(--font-display);
+  font-size: 1.02rem;
+  font-weight: 700;
+  color: var(--text-primary);
+}
+
+.gazette-award-reason {
+  font-size: 0.78rem;
+  line-height: 1.35;
+  color: var(--text-secondary);
+}
+
+/* Newspaper Footer Stamp */
+.gazette-footer-stamp {
+  border-top: 1px dashed var(--border-strong);
+  padding-top: 10px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-family: var(--font-mono);
+  font-size: 0.68rem;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--text-muted);
+}
+
+/* Action Buttons (Excluded from PNG Snapshot) */
+.gazette-actions {
+  display: flex;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.gazette-actions > button {
+  flex: 1;
+  min-width: 180px;
+}
+
+@media (max-width: 600px) {
+  .gazette-sheet {
+    padding: 18px 16px 16px;
+  }
+
+  .gazette-paper-title {
+    font-size: 1.6rem;
+  }
+
+  .gazette-headline {
+    font-size: 1.2rem;
+  }
+}

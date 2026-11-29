@@ -2,8 +2,8 @@ const roomService = require('../services/roomService');
 
 const createRoomHandler = (req, res, next) => {
   try {
-    const { hostName, mode } = req.body;
-    const room = roomService.createRoom({ hostName, mode });
+    const { hostName, mode, roundSeconds } = req.body;
+    const room = roomService.createRoom({ hostName, mode, roundSeconds });
 
     res.status(201).json({
       success: true,
@@ -11,7 +11,8 @@ const createRoomHandler = (req, res, next) => {
       data: {
         roomCode: room.roomCode,
         mode: room.mode,
-        maxPlayers: room.maxPlayers
+        maxPlayers: room.maxPlayers,
+        roundSeconds: room.roundSeconds
       }
     });
   } catch (error) {

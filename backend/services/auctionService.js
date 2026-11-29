@@ -1,3 +1,4 @@
+const mongoose = require('mongoose');
 const { getRandomBoxes, shuffle } = require('../game/boxesData');
 const {
   GAME_MODES,
@@ -9,10 +10,31 @@ const {
 const roomService = require('./roomService');
 const Match = require('../models/Match');
 
+// In-memory match history fallback used when MongoDB is not connected
+const inMemoryMatches = [];
+
+function formatOrdinal(num) {
+  const mod100 = num % 100;
+  if (mod100 >= 11 && mod100 <= 13) return `${num}th`;
+  switch (num % 10) {
+    case 1:
+      return `${num}st`;
+    case 2:
+      return `${num}nd`;
+    case 3:
+      return `${num}rd`;
+    default:
+      return `${num}th`;
+  }
+}
+
 class AuctionService {
-  startRound(room) {   // decides the boxes and insiders for the round
+  startRound(room) {
+    // Initialize boxes, insiders, and round-scoped chat tracking
     room.currentRound += 1;
     room.status = ROOM_STATUS.BIDDING;
+
+    const roundDuration = room.roundSeconds || GAME_CONFIG.ROUND_SECONDS;
 
     if (room.mode === GAME_MODES.ONE_VS_ONE) {
       const boxes = getRandomBoxes(2);
@@ -23,10 +45,11 @@ class AuctionService {
           [room.players[0].id]: { boxIndex: 0, box: boxes[0] },
           [room.players[1].id]: { boxIndex: 1, box: boxes[1] }
         },
+        chatSendersInRound: {},
         highestBid: GAME_CONFIG.BASE_BID,
         highestBidderId: null,
         highestBidderName: null,
-        timeLeft: GAME_CONFIG.ROUND_SECONDS
+        timeLeft: roundDuration
       };
     } else {
       const [box] = getRandomBoxes(1);
@@ -43,17 +66,18 @@ class AuctionService {
         boxes: [box],
         selectedBoxIndex: 0,
         insiderMap,
+        chatSendersInRound: {},
         highestBid: GAME_CONFIG.BASE_BID,
         highestBidderId: null,
         highestBidderName: null,
-        timeLeft: GAME_CONFIG.ROUND_SECONDS
+        timeLeft: roundDuration
       };
     }
 
     return room;
   }
 
-  placeBid(roomCode, socketId, amount) {  // checks if bidder has enough cash and if bid is higher than current highest bid, then updates the roundData with new highest bid and bidder info
+  placeBid(roomCode, socketId, amount) {// checks if bidder has enough cash and if bid is higher than current highest bid, then updates the roundData with new highest bid and bidder info
     const room = roomService.getRoomByCode(roomCode);
     if (!room || room.status !== ROOM_STATUS.BIDDING) {
       return { error: 'Cant bid currently ' };
@@ -62,19 +86,29 @@ class AuctionService {
     const player = room.players.find((p) => p.id === socketId);
     if (!player) return { error: 'cant find player' };
 
+    const bidAmount = Number(amount);
+    if (!Number.isInteger(bidAmount) || bidAmount <= 0) {
+      return { error: 'Bid amount must be a positive whole number.' };
+    }
+
+    // Prevent consecutive bids from the current highest bidder
+    if (room.roundData.highestBidderId === player.id) {
+      return { error: 'You already hold the highest bid! Wait for another player to outbid you.' };
+    }
+
     if (room.roundData.highestBidderId === null) {
-      if (amount < room.roundData.highestBid) {
+      if (bidAmount < room.roundData.highestBid) {
         return { error: `Boli kam se kam ₹${room.roundData.highestBid} se shuru karo!` };
       }
-    } else if (amount <= room.roundData.highestBid) {
+    } else if (bidAmount <= room.roundData.highestBid) {
       return { error: `Boli ₹${room.roundData.highestBid} se zyada honi chahiye!` };
     }
 
-    if (amount > player.cash) {
+    if (bidAmount > player.cash) {
       return { error: 'you dont have enough cash' };
     }
 
-    room.roundData.highestBid = amount;
+    room.roundData.highestBid = bidAmount;
     room.roundData.highestBidderId = player.id;
     room.roundData.highestBidderName = player.name;
 
@@ -82,7 +116,7 @@ class AuctionService {
       room.roundData.timeLeft = GAME_CONFIG.SNIPE_EXTENSION_SECONDS;
     }
 
-    return { room, bidderName: player.name, amount };
+    return { room, bidderName: player.name, amount: bidAmount };
   }
 
   usePowerCard(roomCode, socketId) {
@@ -117,7 +151,7 @@ class AuctionService {
       secretBox: activeBox
     };
   }
-// after timer ends then winners wallet is updated and if game is over then match result is persisted in db
+  // Resolve round outcome once timer hits 00s and persist match awards on final round
   async resolveRound(roomCode) {
     const room = roomService.getRoomByCode(roomCode);
     if (!room || !room.roundData) return null;
@@ -132,7 +166,7 @@ class AuctionService {
     } else {
       const winner = room.players.find((p) => p.id === winnerId);
       if (!winner) {
-        outcomeSummary = `Winner table chhod kar chala gaya! Box "${activeBox.title}" wapas bank gaya.`;
+        outcomeSummary = `Winner left the table! Box "${activeBox.title}" returned to the vault.`;
       } else {
         const bidPaid = room.roundData.highestBid;
 
@@ -144,67 +178,239 @@ class AuctionService {
           case BOX_TYPES.JACKPOT:
             winner.cash += activeBox.value;
             winner.stats.jackpotsWon += 1;
-            outcomeSummary = `🤑 ${winner.name} ne ₹${bidPaid} mein "${activeBox.title}" khareeda aur +₹${activeBox.value} kamaye!`;
+            outcomeSummary = `🤑 ${winner.name} bought "${activeBox.title}" for ₹${bidPaid} and won +₹${activeBox.value}!`;
             break;
-          case BOX_TYPES.BOMB:
+          case BOX_TYPES.BOMB: {
             winner.cash += activeBox.value;
-            winner.stats.bombsHit += 1;
-            outcomeSummary = `💥 CHUNA LAGA! ${winner.name} ne ₹${bidPaid} diye aur andar se "${activeBox.title}" (${activeBox.value}) nikla!`;
+            winner.stats.bombsWon += 1;
+            // Credit opponents who sent chat messages during this round for baiting a bomb buy
+            const chatSenders = room.roundData.chatSendersInRound || {};
+            room.players.forEach((p) => {
+              if (p.id !== winner.id && chatSenders[p.id] > 0) {
+                p.stats.successfulBluffs += chatSenders[p.id];
+              }
+            });
+            outcomeSummary = `💥 BOOM! ${winner.name} paid ₹${bidPaid} and uncovered "${activeBox.title}" (${activeBox.value})!`;
             break;
+          }
           case BOX_TYPES.STEAL: {
             const richest = [...room.players]
               .filter((p) => p.id !== winner.id)
               .sort((a, b) => b.cash - a.cash)[0];
             const stolen = richest ? Math.min(richest.cash, activeBox.value) : 0;
-            if (richest) richest.cash -= stolen;
+            if (richest) {
+              richest.cash -= stolen;
+              if (stolen > 0) {
+                winner.stats.stealsInflicted.push({
+                  targetName: richest.name,
+                  amount: stolen,
+                  round: room.currentRound
+                });
+              }
+            }
             winner.cash += stolen;
-            outcomeSummary = `🥷 ${winner.name} ne "${activeBox.title}" khola aur ${richest ? richest.name : 'bank'} se ₹${stolen} chura liye!`;
+            outcomeSummary = `🥷 ${winner.name} opened "${activeBox.title}" and stole ₹${stolen} from ${richest ? richest.name : 'the bank'}!`;
             break;
           }
           case BOX_TYPES.DOUBLE: {
             const bonus = Math.floor(winner.cash * 0.5);
             winner.cash += bonus;
-            outcomeSummary = `🚀 ${winner.name} ko mila "${activeBox.title}"! Wallet mein +₹${bonus} ka bonus!`;
+            outcomeSummary = `🚀 ${winner.name} unlocked "${activeBox.title}"! Purse boosted by +₹${bonus}!`;
             break;
           }
           case BOX_TYPES.HALVE: {
             const loss = Math.floor(winner.cash * 0.25);
             winner.cash -= loss;
-            outcomeSummary = `🧿 ${winner.name} ko "${activeBox.title}"! Wallet se ₹${loss} ud gaye!`;
+            outcomeSummary = `🧿 ${winner.name} triggered "${activeBox.title}"! Lost ₹${loss} from their purse!`;
             break;
           }
         }
       }
     }
 
+    let awards = [];
+    let rivalryHeadline = '';
+
     const isGameOver = room.currentRound >= room.totalRounds;
     if (isGameOver) {
       room.status = ROOM_STATUS.ENDED;
       room.players.sort((a, b) => b.cash - a.cash);
-      await this.persistMatchResult(room);
+      awards = this.computeAwards(room);
+      rivalryHeadline = await this.generateRivalryHeadline(room);
+      await this.persistMatchResult(room, awards, rivalryHeadline);
     }
 
     return {
       room,
       revealedBox: activeBox,
       outcomeSummary,
-      isGameOver
+      isGameOver,
+      awards,
+      rivalryHeadline
     };
   }
 
-  async persistMatchResult(room) {
+  /**
+   * Computes post-match comedy awards from player metrics accumulated during rounds.
+   */
+  computeAwards(room) {
+    const awards = [];
+    const players = room.players || [];
+    if (players.length === 0) return awards;
+
+    // 1. Bomb King: Highest bombsWon (>= 1)
+    const bombCandidates = [...players]
+      .filter((p) => (p.stats?.bombsWon || 0) >= 1)
+      .sort((a, b) => b.stats.bombsWon - a.stats.bombsWon || a.cash - b.cash);
+
+    if (bombCandidates.length > 0) {
+      const bombKing = bombCandidates[0];
+      awards.push({
+        title: 'Bomb King',
+        playerName: bombKing.name,
+        reason: `Detonated ${bombKing.stats.bombsWon} mystery bomb${bombKing.stats.bombsWon > 1 ? 's' : ''} at the auction table.`
+      });
+    }
+
+    // 2. Master Bluffer (Sabse Bada Jhootha): Sent chat messages in rounds where an opponent bought a bomb
+    const blufferCandidates = [...players]
+      .filter((p) => (p.stats?.successfulBluffs || 0) >= 1)
+      .sort(
+        (a, b) =>
+          b.stats.successfulBluffs - a.stats.successfulBluffs ||
+          (b.stats.bluffMessagesCount || 0) - (a.stats.bluffMessagesCount || 0)
+      );
+
+    if (blufferCandidates.length > 0) {
+      const masterBluffer = blufferCandidates[0];
+      awards.push({
+        title: 'Master Bluffer (Sabse Bada Jhootha)',
+        playerName: masterBluffer.name,
+        reason: `Sent ${masterBluffer.stats.successfulBluffs} chat bluff${masterBluffer.stats.successfulBluffs > 1 ? 's' : ''} in rounds where rivals bought bombs.`
+      });
+    }
+
+    // 3. Big-Hearted Fool (Dil ka Bada Bewakoof): Highest totalSpent relative to net gain
+    const spenderCandidates = [...players]
+      .filter((p) => (p.stats?.totalSpent || 0) > 0)
+      .sort((a, b) => {
+        const netA = a.cash - room.startingCash;
+        const netB = b.cash - room.startingCash;
+        const ratioA = a.stats.totalSpent - netA;
+        const ratioB = b.stats.totalSpent - netB;
+        return ratioB - ratioA || b.stats.totalSpent - a.stats.totalSpent;
+      });
+
+    if (spenderCandidates.length > 0) {
+      const fool = spenderCandidates[0];
+      const netGain = fool.cash - room.startingCash;
+      const formattedSpent = fool.stats.totalSpent.toLocaleString('en-IN');
+      const formattedNet =
+        netGain >= 0
+          ? `+₹${netGain.toLocaleString('en-IN')}`
+          : `-₹${Math.abs(netGain).toLocaleString('en-IN')}`;
+
+      awards.push({
+        title: 'Big-Hearted Fool (Dil ka Bada Bewakoof)',
+        playerName: fool.name,
+        reason: `Splurged ₹${formattedSpent} in bids for a net purse change of ${formattedNet}.`
+      });
+    }
+
+    return awards;
+  }
+
+  /**
+   * Queries past match history between winner and runner-up to build a rivalry headline.
+   */
+  async generateRivalryHeadline(room) {
+    const champion = room.players[0];
+    const runnerUp = room.players[1];
+    if (!champion) return '';
+
+    const fallbackHeadline = runnerUp
+      ? `${champion.name} outbid ${runnerUp.name} to sweep the ₹${champion.cash.toLocaleString('en-IN')} club purse!`
+      : `${champion.name} swept the ${room.mode.toUpperCase()} table with ₹${champion.cash.toLocaleString('en-IN')}!`;
+
+    if (!runnerUp) return fallbackHeadline;
+
+    try {
+      let priorWinsAgainstRunnerUp = 0;
+      let priorLossesToRunnerUp = 0;
+
+      if (mongoose.connection.readyState === 1) {
+        const [wins, losses] = await Promise.all([
+          Match.find({
+            winnerName: champion.name,
+            'participants.name': runnerUp.name
+          }).lean(),
+          Match.find({
+            winnerName: runnerUp.name,
+            'participants.name': champion.name
+          }).lean()
+        ]);
+        priorWinsAgainstRunnerUp = wins.length;
+        priorLossesToRunnerUp = losses.length;
+      } else {
+        priorWinsAgainstRunnerUp = inMemoryMatches.filter(
+          (m) =>
+            m.winnerName === champion.name &&
+            m.participants.some((p) => p.name === runnerUp.name)
+        ).length;
+        priorLossesToRunnerUp = inMemoryMatches.filter(
+          (m) =>
+            m.winnerName === runnerUp.name &&
+            m.participants.some((p) => p.name === champion.name)
+        ).length;
+      }
+
+      if (priorWinsAgainstRunnerUp >= 1) {
+        const totalWins = priorWinsAgainstRunnerUp + 1;
+        return `${champion.name} looted ${runnerUp.name} for the ${formatOrdinal(totalWins)} time at the club!`;
+      }
+
+      if (priorLossesToRunnerUp >= 1) {
+        return `${champion.name} settled the score against rival ${runnerUp.name} with ₹${champion.cash.toLocaleString('en-IN')}!`;
+      }
+    } catch (err) {
+      console.error('⚠️ Rivalry query error:', err.message);
+    }
+
+    return fallbackHeadline;
+  }
+
+  async persistMatchResult(room, awards = [], rivalryHeadline = '') {
     try {
       const champion = room.players[0];
       if (!champion) return;
 
-      const headline = `BREAKING: ${champion.name} ne ₹${champion.cash} ke saath HeraPheri Club (${room.mode.toUpperCase()}) loot liya!`;
-      await Match.create({
+      const participants = room.players.map((p) => ({
+        name: p.name,
+        finalCash: p.cash
+      }));
+
+      const headline =
+        rivalryHeadline ||
+        `BREAKING: ${champion.name} swept the ${room.mode.toUpperCase()} table with ₹${champion.cash.toLocaleString('en-IN')}!`;
+
+      const matchPayload = {
         roomCode: room.roomCode,
         mode: room.mode,
         winnerName: champion.name,
         winnerCash: champion.cash,
-        headline
-      });
+        headline,
+        rivalryHeadline: headline,
+        awards,
+        participants
+      };
+
+      if (mongoose.connection.readyState !== 1) {
+        inMemoryMatches.unshift(matchPayload);
+        if (inMemoryMatches.length > 50) inMemoryMatches.pop();
+        return;
+      }
+
+      await Match.create(matchPayload);
     } catch (err) {
       console.error('⚠️ Match persist error:', err.message);
     }

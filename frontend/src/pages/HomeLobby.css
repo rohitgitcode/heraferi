@@ -1,0 +1,324 @@
+/* ==========================================================================
+   HomeLobby — Vintage Mumbai Members' Club Entry Desk
+   ========================================================================== */
+
+.lobby-shell {
+    flex: 1;
+    max-width: 1120px;
+    width: 100%;
+    margin: 0 auto;
+    padding: 36px 24px 48px;
+    display: flex;
+    flex-direction: column;
+    gap: 32px;
+}
+
+/* Top Club Masthead */
+.club-masthead {
+    display: flex;
+    align-items: flex-end;
+    justify-content: space-between;
+    padding-bottom: 20px;
+    border-bottom: 1px solid var(--border-subtle);
+    gap: 16px;
+}
+
+.club-kicker {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 0.78rem;
+    font-weight: 700;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    color: var(--accent-brass);
+    margin-bottom: 6px;
+}
+
+.club-title {
+    font-family: var(--font-display);
+    font-size: clamp(2.1rem, 4vw, 3.1rem);
+    font-weight: 900;
+    line-height: 1.08;
+    letter-spacing: -0.02em;
+    color: var(--text-primary);
+}
+
+.club-subtitle {
+    color: var(--text-secondary);
+    font-size: 0.98rem;
+    max-width: 520px;
+    margin-top: 8px;
+}
+
+.club-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    padding: 8px 14px;
+    background-color: var(--bg-surface);
+    border: 1px solid var(--border-subtle);
+    border-radius: var(--radius-pill);
+    font-size: 0.82rem;
+    color: var(--text-secondary);
+    white-space: nowrap;
+}
+
+.status-dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background-color: var(--status-jackpot);
+}
+
+/* Main Two-Column Desk Layout */
+.lobby-grid {
+    display: grid;
+    grid-template-columns: 1.35fr 1fr;
+    gap: 24px;
+    align-items: start;
+}
+
+.desk-card {
+    background-color: var(--bg-surface);
+    border: 1px solid var(--border-subtle);
+    border-radius: var(--radius-lg);
+    padding: 28px;
+    box-shadow: var(--shadow-card);
+}
+
+.desk-card-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 22px;
+}
+
+.desk-card-title {
+    font-family: var(--font-display);
+    font-size: 1.45rem;
+    font-weight: 700;
+}
+
+.form-group {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    margin-bottom: 20px;
+}
+
+.form-label {
+    font-size: 0.84rem;
+    font-weight: 600;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    color: var(--text-secondary);
+}
+
+/* Mode Selector Cards (1v1 vs Group) */
+.mode-selector-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 12px;
+}
+
+.mode-option {
+    text-align: left;
+    padding: 14px 16px;
+    background-color: var(--bg-canvas);
+    border: 1px solid var(--border-strong);
+    border-radius: var(--radius-md);
+    color: var(--text-primary);
+    cursor: pointer;
+    transition: border-color 0.15s ease, background-color 0.15s ease;
+}
+
+.mode-option:hover {
+    border-color: var(--text-secondary);
+}
+
+.mode-option.selected {
+    border-color: var(--accent-brass);
+    background-color: var(--accent-brass-muted);
+}
+
+.mode-option-top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    font-weight: 700;
+    font-size: 0.96rem;
+    margin-bottom: 4px;
+}
+
+.mode-option-meta {
+    font-size: 0.8rem;
+    color: var(--text-secondary);
+}
+
+/* Round Timer Pill Selector */
+.timer-pill-group {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 8px;
+}
+
+.timer-pill-option {
+    padding: 9px 8px;
+    background-color: var(--bg-canvas);
+    border: 1px solid var(--border-strong);
+    border-radius: var(--radius-sm);
+    color: var(--text-primary);
+    font-size: 0.82rem;
+    font-weight: 600;
+    cursor: pointer;
+    text-align: center;
+    transition: border-color 0.15s ease, background-color 0.15s ease;
+}
+
+.timer-pill-option:hover {
+    border-color: var(--text-secondary);
+}
+
+.timer-pill-option.selected {
+    border-color: var(--accent-brass);
+    background-color: var(--accent-brass-muted);
+    color: var(--accent-brass);
+}
+
+.timer-custom-row {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-top: 2px;
+}
+
+.timer-custom-unit {
+    font-family: var(--font-mono);
+    font-size: 0.84rem;
+    font-weight: 600;
+    color: var(--text-secondary);
+    text-transform: uppercase;
+}
+
+@media (max-width: 640px) {
+    .timer-pill-group {
+        grid-template-columns: repeat(2, 1fr);
+    }
+}
+
+/* Join Room Inline Row */
+.join-row {
+    display: flex;
+    gap: 10px;
+}
+
+.code-input {
+    text-transform: uppercase;
+    letter-spacing: 0.25em;
+    font-family: var(--font-mono);
+    font-weight: 700;
+    text-align: center;
+    font-size: 1.1rem;
+}
+
+/* Right Column: Gazette & Rules */
+.side-stack {
+    display: flex;
+    flex-direction: column;
+    gap: 20px;
+}
+
+.gazette-list {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    max-height: 230px;
+    overflow-y: auto;
+}
+
+.gazette-item {
+    padding: 12px 14px;
+    background-color: var(--bg-canvas);
+    border: 1px solid var(--border-subtle);
+    border-left: 3px solid var(--accent-brass);
+    border-radius: var(--radius-sm);
+    font-size: 0.88rem;
+    color: var(--text-primary);
+}
+
+.gazette-meta {
+    display: flex;
+    justify-content: space-between;
+    font-size: 0.75rem;
+    color: var(--text-muted);
+    margin-top: 6px;
+    font-family: var(--font-mono);
+}
+
+/* Bottom 3-Step Briefing Strip */
+.rules-strip {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 16px;
+}
+
+.rule-tile {
+    background-color: var(--bg-surface);
+    border: 1px solid var(--border-subtle);
+    border-radius: var(--radius-md);
+    padding: 18px 20px;
+}
+
+.rule-step {
+    font-family: var(--font-mono);
+    font-size: 0.78rem;
+    color: var(--accent-brass);
+    font-weight: 700;
+    margin-bottom: 6px;
+}
+
+.rule-heading {
+    font-weight: 700;
+    font-size: 0.98rem;
+    margin-bottom: 4px;
+}
+
+.rule-desc {
+    font-size: 0.86rem;
+    color: var(--text-secondary);
+}
+
+/* Responsive Breakpoints */
+@media (max-width: 860px) {
+    .lobby-grid {
+        grid-template-columns: 1fr;
+    }
+
+    .club-masthead {
+        flex-direction: column;
+        align-items: flex-start;
+    }
+
+    .rules-strip {
+        grid-template-columns: 1fr;
+    }
+}
+
+@media (max-width: 480px) {
+    .lobby-shell {
+        padding: 20px 16px 36px;
+    }
+
+    .desk-card {
+        padding: 20px 16px;
+    }
+
+    .mode-selector-grid {
+        grid-template-columns: 1fr;
+    }
+
+    .join-row {
+        flex-direction: column;
+    }
+}

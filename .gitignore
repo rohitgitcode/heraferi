@@ -1,0 +1,20 @@
+# Environment variables
+.env
+**/.env
+.env.*
+!.env.example
+
+# Dependencies & Build Outputs
+node_modules/
+**/node_modules/
+dist/
+**/dist/
+build/
+
+# Internal Documentation
+ARCHITECTURE.md
+
+# Logs & OS files
+*.log
+.DS_Store
+Thumbs.db

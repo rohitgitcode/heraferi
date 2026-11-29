@@ -36,6 +36,8 @@ const GAME_CONFIG = Object.freeze({
   },
   BASE_BID: 50,
   ROUND_SECONDS: 20,
+  MIN_ROUND_SECONDS: 1,
+  MAX_ROUND_SECONDS: 200,
   SNIPE_EXTENSION_SECONDS: 8
 });
 
@@ -46,3 +48,6 @@ module.exports = {
   POWER_TYPES,
   GAME_CONFIG
 };
+
+// learnig 
+//object.freeze makes it immutable , its shallow freeze 

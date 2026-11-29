@@ -44,7 +44,9 @@ function startRoundLoop(io, room) {
           room: roomService.sanitizeRoomForPublic(result.room),
           revealedBox: result.revealedBox,
           outcomeSummary: result.outcomeSummary,
-          isGameOver: result.isGameOver
+          isGameOver: result.isGameOver,
+          awards: result.awards || [],
+          rivalryHeadline: result.rivalryHeadline || ''
         });
 
         if (!result.isGameOver) {
@@ -62,90 +64,115 @@ function startRoundLoop(io, room) {
 
 module.exports = (io) => {
   io.on('connection', (socket) => {
-    socket.on('create_room', ({ playerName, mode }, callback) => {
-      const room = roomService.createRoom({ hostName: playerName || 'Player 1', mode });
+    socket.on('create_room', ({ playerName, mode, roundSeconds } = {}, callback) => {
+      const safeName = typeof playerName === 'string' && playerName.trim() ? playerName.trim().slice(0, 16) : 'Player 1';
+      const safeMode = mode === '1v1' ? '1v1' : 'group';
+      const room = roomService.createRoom({ hostName: safeName, mode: safeMode, roundSeconds });
       const res = roomService.addPlayerToRoom({
         roomCode: room.roomCode,
         socketId: socket.id,
-        playerName: playerName || 'Player 1'
+        playerName: safeName
       });
 
       socket.join(room.roomCode);
-      pushSystemChat(io, res.room, `🎉 ${playerName} ne HeraPheri Club table banayi (${mode.toUpperCase()}).`);
-      callback({ room: roomService.sanitizeRoomForPublic(res.room) });
+      pushSystemChat(io, res.room, `🎉 ${safeName} ne HeraPheri Club table banayi (${safeMode.toUpperCase()}).`);
+      if (typeof callback === 'function') {
+        callback({ room: roomService.sanitizeRoomForPublic(res.room) });
+      }
     });
 
-    socket.on('join_room', ({ roomCode, playerName }, callback) => {
+    socket.on('join_room', ({ roomCode, playerName } = {}, callback) => {
+      const safeName = typeof playerName === 'string' && playerName.trim() ? playerName.trim().slice(0, 16) : 'Guest';
       const res = roomService.addPlayerToRoom({
         roomCode,
         socketId: socket.id,
-        playerName: playerName || 'Guest'
+        playerName: safeName
       });
-      if (res.error) return callback({ error: res.error });
+      if (res.error) return typeof callback === 'function' && callback({ error: res.error });
 
       socket.join(res.room.roomCode);
-      pushSystemChat(io, res.room, `👋 ${playerName} ne table join ki!`);
+      pushSystemChat(io, res.room, `👋 ${safeName} ne table join ki!`);
       io.to(res.room.roomCode).emit('room_updated', roomService.sanitizeRoomForPublic(res.room));
-      callback({ room: roomService.sanitizeRoomForPublic(res.room) });
+      if (typeof callback === 'function') {
+        callback({ room: roomService.sanitizeRoomForPublic(res.room) });
+      }
     });
 
-    socket.on('start_game', ({ roomCode }) => {
+    socket.on('start_game', ({ roomCode } = {}) => {
       const room = roomService.getRoomByCode(roomCode);
       if (!room || room.hostId !== socket.id || room.players.length < 2) return;
       startRoundLoop(io, room);
     });
 
-    socket.on('place_bid', ({ roomCode, amount }, callback) => {
+    socket.on('place_bid', ({ roomCode, amount } = {}, callback) => {
       const res = auctionService.placeBid(roomCode, socket.id, amount);
-      if (res.error) return callback && callback({ error: res.error });
+      if (res.error) return typeof callback === 'function' && callback({ error: res.error });
 
       pushSystemChat(io, res.room, `💰 ${res.bidderName} ne ₹${res.amount} ki boli lagayi!`);
-      io.to(roomCode).emit('room_updated', roomService.sanitizeRoomForPublic(res.room));
-      if (callback) callback({ success: true });
+      io.to(res.room.roomCode).emit('room_updated', roomService.sanitizeRoomForPublic(res.room));
+      if (typeof callback === 'function') callback({ success: true });
     });
 
-    socket.on('use_power', ({ roomCode }, callback) => {
+    socket.on('use_power', ({ roomCode } = {}, callback) => {
       const res = auctionService.usePowerCard(roomCode, socket.id);
-      if (res.error) return callback && callback({ error: res.error });
+      if (res.error) return typeof callback === 'function' && callback({ error: res.error });
 
       if (res.powerType === POWER_TYPES.SWAP) {
         pushSystemChat(io, res.room, `🔄 ${res.actorName} ne ADLA-BADLI card chala! Active box badal gaya!`);
-        io.to(roomCode).emit('room_updated', roomService.sanitizeRoomForPublic(res.room));
+        io.to(res.room.roomCode).emit('room_updated', roomService.sanitizeRoomForPublic(res.room));
       } else if (res.powerType === POWER_TYPES.PEEK) {
         pushSystemChat(io, res.room, `🕵️ ${res.actorName} ne JASOOSI card use karke box mein jhaanka!`);
         socket.emit('secret_peek', { boxIndex: 0, box: res.secretBox });
-        io.to(roomCode).emit('room_updated', roomService.sanitizeRoomForPublic(res.room));
+        io.to(res.room.roomCode).emit('room_updated', roomService.sanitizeRoomForPublic(res.room));
       }
-      if (callback) callback({ success: true });
+      if (typeof callback === 'function') callback({ success: true });
     });
 
-    socket.on('send_message', ({ roomCode, senderName, text, replyTo = null }) => {
+    socket.on('send_message', ({ roomCode, text, replyTo = null } = {}) => {
       const room = roomService.getRoomByCode(roomCode);
-      if (!room || !text.trim()) return;
+      if (!room || typeof text !== 'string' || !text.trim()) return;
+
+      const sender = room.players.find((p) => p.id === socket.id);
+      if (!sender) return;
 
       const msg = {
         id: Date.now() + Math.random(),
         type: 'user',
         senderId: socket.id,
-        senderName,
-        text: text.trim(),
+        senderName: sender.name,
+        text: text.trim().slice(0, 160),
         replyTo,
         timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
       };
 
+      // Track chat activity and active-round bluffing metrics
+      if (sender.stats) {
+        sender.stats.bluffMessagesCount += 1;
+        if (room.status === ROOM_STATUS.BIDDING && room.roundData) {
+          room.roundData.chatSendersInRound[socket.id] =
+            (room.roundData.chatSendersInRound[socket.id] || 0) + 1;
+        }
+      }
+
       room.chatHistory.push(msg);
-      io.to(roomCode).emit('receive_message', msg);
+      io.to(room.roomCode).emit('receive_message', msg);
     });
 
-    socket.on('typing', ({ roomCode, senderName, isTyping }) => {
-      socket.to(roomCode).emit('player_typing', { senderName, isTyping });
+    socket.on('typing', ({ roomCode, isTyping } = {}) => {
+      const room = roomService.getRoomByCode(roomCode);
+      const sender = room?.players.find((p) => p.id === socket.id);
+      if (!sender) return;
+      socket.to(room.roomCode).emit('player_typing', { senderName: sender.name, isTyping: Boolean(isTyping) });
     });
 
-    socket.on('send_reaction', ({ roomCode, senderName, emoji }) => {
-      io.to(roomCode).emit('receive_reaction', {
+    socket.on('send_reaction', ({ roomCode, emoji } = {}) => {
+      const room = roomService.getRoomByCode(roomCode);
+      const sender = room?.players.find((p) => p.id === socket.id);
+      if (!sender || typeof emoji !== 'string' || !emoji.trim()) return;
+      io.to(room.roomCode).emit('receive_reaction', {
         id: Date.now() + Math.random(),
-        senderName,
-        emoji
+        senderName: sender.name,
+        emoji: emoji.trim().slice(0, 8)
       });
     });
 
