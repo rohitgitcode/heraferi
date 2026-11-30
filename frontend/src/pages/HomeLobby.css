@@ -421,3 +421,63 @@
         gap: 6px;
     }
 }
+
+/* Feature 2: One-tap Invite Join Screen */
+.invite-join-box {
+    display: flex;
+    flex-direction: column;
+}
+
+.invite-join-badge-row {
+    display: flex;
+    align-items: center;
+}
+
+.room-code-badge.large {
+    font-size: 1.15rem;
+    padding: 8px 16px;
+    letter-spacing: 0.12em;
+}
+
+.alias-input-wrapper {
+    position: relative;
+    display: flex;
+    align-items: center;
+}
+
+.alias-input-wrapper input {
+    padding-right: 48px;
+}
+
+.dice-random-btn {
+    position: absolute;
+    right: 8px;
+    background: transparent;
+    border: none;
+    color: var(--accent-brass);
+    cursor: pointer;
+    padding: 6px;
+    border-radius: var(--radius-sm);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    transition: transform 0.15s ease, color 0.15s ease;
+}
+
+.dice-random-btn:hover {
+    transform: rotate(20deg) scale(1.1);
+    color: var(--text-primary);
+}
+
+.inline-join-error {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 10px 14px;
+    background-color: var(--status-bomb-bg);
+    border: 1px solid var(--status-bomb);
+    border-radius: var(--radius-md);
+    color: var(--status-bomb);
+    font-size: 0.86rem;
+    margin-bottom: 12px;
+}

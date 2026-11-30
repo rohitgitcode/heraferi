@@ -2,6 +2,26 @@ const roomService = require('../services/roomService');
 const auctionService = require('../services/auctionService');
 const { ROOM_STATUS, POWER_TYPES, GAME_CONFIG } = require('../constants/gameEnums');
 
+const REVEAL_MS = 7000;
+
+const HEADLINE_TEMPLATES = {
+  jackpot: [
+    '{winner} strikes pure gold! Bags ₹{amount} in high-stakes heist!',
+    'Fortune favors {winner}! A massive ₹{amount} windfall unlocked!',
+    'Jackpot cracked by {winner}! Walks away with ₹{amount}!'
+  ],
+  bomb: [
+    'BOOM! {winner} gets scorched by a ₹{amount} blast!',
+    'Total devastation! {winner} opens the vault and loses ₹{amount}!',
+    'Lethal trap sprung! {winner} burns ₹{amount} into ash!'
+  ],
+  pickpocket: [
+    '{winner} turns pickpocket! Swipes ₹{amount} right from the table!',
+    'Sleight of hand! {winner} stealthily steals ₹{amount} in broad daylight!',
+    'Shadow heist! {winner} loots ₹{amount} from unsuspecting rivals!'
+  ]
+};
+
 function pushSystemChat(io, room, text) {
   const sysMsg = {
     id: Date.now() + Math.random(),
@@ -39,12 +59,42 @@ function startRoundLoop(io, room) {
       clearInterval(room.timerInterval);
       const result = await auctionService.resolveRound(room.roomCode);
       if (result) {
-        pushSystemChat(io, room, result.outcomeSummary);
+        const {
+          revealedItem,
+          conditionLabel,
+          trueValue,
+          winnerAlias,
+          net,
+          headline,
+          outcomeSummary,
+          isGameOver
+        } = result;
+
+        const amount = result.room.roundData?.highestBid || 0;
+        const vaultType = net >= 0 ? 'jackpot' : 'bomb';
+
+        io.to(room.roomCode).emit('round_reveal', {
+          item: revealedItem,
+          conditionLabel,
+          trueValue,
+          winnerAlias,
+          net,
+          headline,
+          vaultType,
+          amount,
+          cashDelta: net
+        });
+
+        pushSystemChat(io, room, outcomeSummary);
         io.to(room.roomCode).emit('round_revealed', {
           room: roomService.sanitizeRoomForPublic(result.room),
+          revealedItem,
           revealedBox: result.revealedBox,
-          outcomeSummary: result.outcomeSummary,
-          isGameOver: result.isGameOver,
+          conditionLabel,
+          trueValue,
+          net,
+          outcomeSummary,
+          isGameOver,
           awards: result.awards || [],
           rivalryHeadline: result.rivalryHeadline || ''
         });
@@ -53,9 +103,14 @@ function startRoundLoop(io, room) {
           setTimeout(() => {
             const currentRoom = roomService.getRoomByCode(room.roomCode);
             if (currentRoom && currentRoom.status === ROOM_STATUS.REVEAL) {
+              io.to(room.roomCode).emit('round_start', { round: currentRoom.currentRound + 1 });
               startRoundLoop(io, currentRoom);
             }
-          }, 6000);
+          }, REVEAL_MS);
+        } else {
+          setTimeout(() => {
+            io.to(room.roomCode).emit('room_updated', roomService.sanitizeRoomForPublic(result.room));
+          }, REVEAL_MS);
         }
       }
     }
@@ -118,11 +173,17 @@ module.exports = (io) => {
       if (res.error) return typeof callback === 'function' && callback({ error: res.error });
 
       if (res.powerType === POWER_TYPES.SWAP) {
-        pushSystemChat(io, res.room, `🔄 ${res.actorName} ne ADLA-BADLI card chala! Active box badal gaya!`);
+        pushSystemChat(io, res.room, `🔄 ${res.actorName} ne ADLA-BADLI card chala! Active lot badal gaya!`);
         io.to(res.room.roomCode).emit('room_updated', roomService.sanitizeRoomForPublic(res.room));
       } else if (res.powerType === POWER_TYPES.PEEK) {
-        pushSystemChat(io, res.room, `🕵️ ${res.actorName} ne JASOOSI card use karke box mein jhaanka!`);
-        socket.emit('secret_peek', { boxIndex: 0, box: res.secretBox });
+        pushSystemChat(io, res.room, `🕵️ ${res.actorName} ne JASOOSI card use karke item ki asli condition jaani!`);
+        socket.emit('secret_peek', {
+          itemIndex: 0,
+          conditionLabel: res.conditionLabel,
+          item: res.item,
+          boxIndex: 0,
+          box: res.secretBox
+        });
         io.to(res.room.roomCode).emit('room_updated', roomService.sanitizeRoomForPublic(res.room));
       }
       if (typeof callback === 'function') callback({ success: true });

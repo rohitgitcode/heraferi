@@ -12,12 +12,21 @@ export function useGameSocket(addToast) {
     const [secretPeek, setSecretPeek] = useState(null);
     const [typingUsers, setTypingUsers] = useState([]);
     const [reactions, setReactions] = useState([]);
+    const [roundRevealData, setRoundRevealData] = useState(null);
     const [isChatOpenMobile, setIsChatOpenMobile] = useState(false);
     const [unreadChatCount, setUnreadChatCount] = useState(0);
     const [latestChatBanner, setLatestChatBanner] = useState(null);
 
     const isChatOpenMobileRef = useRef(isChatOpenMobile);
     const bannerTimeoutRef = useRef(null);
+    const currentRoundRef = useRef(0);
+    const newPeekReceivedRef = useRef(false);
+    const addToastRef = useRef(addToast);
+
+    useEffect(() => {
+        addToastRef.current = addToast;
+    }, [addToast]);
+
     useEffect(() => {
         isChatOpenMobileRef.current = isChatOpenMobile;
     }, [isChatOpenMobile]);
@@ -25,12 +34,29 @@ export function useGameSocket(addToast) {
     useEffect(() => {
         const onConnect = () => setCurrentUserId(socket.id);
         const onConnectError = () =>
-            addToast('Unable to reach game server. Check if backend is running.', 'error');
+            addToastRef.current?.('Unable to reach game server. Check if backend is running.', 'error');
 
         const onRoomUpdated = (updatedRoom) => {
-            setRoom((prev) => {
-                if (prev && prev.currentRound !== updatedRoom.currentRound) {
+            const isNewRound =
+                currentRoundRef.current !== 0 && currentRoundRef.current !== updatedRoom.currentRound;
+            currentRoundRef.current = updatedRoom.currentRound;
+
+            if (isNewRound && updatedRoom.status === 'bidding') {
+                // If a new bidding round starts and no new peek was received for it yet, clear stale peek
+                if (!newPeekReceivedRef.current) {
                     setSecretPeek(null);
+                }
+                newPeekReceivedRef.current = false;
+            }
+
+            setRoom((prev) => {
+                if (isNewRound && updatedRoom.status === 'bidding') {
+                    // Reset stale reveal flags from previous round
+                    return {
+                        ...updatedRoom,
+                        revealedBox: null,
+                        outcomeSummary: null
+                    };
                 }
                 return updatedRoom;
             });
@@ -43,8 +69,9 @@ export function useGameSocket(addToast) {
         };
 
         const onSecretPeek = (secretInfo) => {
+            newPeekReceivedRef.current = true;
             setSecretPeek(secretInfo);
-            addToast('Confidential insider intel received! Check the vault banner.', 'info');
+            addToastRef.current?.('Confidential insider intel received! Check the vault banner.', 'info');
         };
 
         const onRoundRevealed = ({
@@ -55,6 +82,8 @@ export function useGameSocket(addToast) {
             awards = [],
             rivalryHeadline = ''
         }) => {
+            newPeekReceivedRef.current = false;
+            setSecretPeek(null);
             setRoom({
                 ...updatedRoom,
                 status: isGameOver ? 'ended' : 'reveal',
@@ -99,11 +128,16 @@ export function useGameSocket(addToast) {
             }, 2400);
         };
 
+        const onRoundReveal = (data) => setRoundRevealData(data);
+        const onRoundStart = () => setRoundRevealData(null);
+
         socket.on('connect', onConnect);
         socket.on('connect_error', onConnectError);
         socket.on('room_updated', onRoomUpdated);
         socket.on('timer_tick', onTimerTick);
         socket.on('secret_peek', onSecretPeek);
+        socket.on('round_reveal', onRoundReveal);
+        socket.on('round_start', onRoundStart);
         socket.on('round_revealed', onRoundRevealed);
         socket.on('receive_message', onReceiveMessage);
         socket.on('player_typing', onPlayerTyping);
@@ -115,6 +149,8 @@ export function useGameSocket(addToast) {
             socket.off('room_updated', onRoomUpdated);
             socket.off('timer_tick', onTimerTick);
             socket.off('secret_peek', onSecretPeek);
+            socket.off('round_reveal', onRoundReveal);
+            socket.off('round_start', onRoundStart);
             socket.off('round_revealed', onRoundRevealed);
             socket.off('receive_message', onReceiveMessage);
             socket.off('player_typing', onPlayerTyping);
@@ -197,6 +233,9 @@ export function useGameSocket(addToast) {
         socket.disconnect();
         setRoom(null);
         setSecretPeek(null);
+        setRoundRevealData(null);
+        currentRoundRef.current = 0;
+        newPeekReceivedRef.current = false;
         setTypingUsers([]);
         setUnreadChatCount(0);
         setIsChatOpenMobile(false);
@@ -212,6 +251,7 @@ export function useGameSocket(addToast) {
         room,
         currentUserId,
         secretPeek,
+        roundRevealData,
         typingUsers,
         reactions,
         unreadChatCount,

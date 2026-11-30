@@ -31,11 +31,51 @@ export default function TableChat({
     const [replyTarget, setReplyTarget] = useState(null);
     const messagesEndRef = useRef(null);
     const typingTimeoutRef = useRef(null);
+    const panelRef = useRef(null);
+    const touchStartY = useRef(0);
+    const touchDeltaY = useRef(0);
 
     // Auto-scroll to latest message or auction log
     useEffect(() => {
         messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
     }, [messages]);
+
+    // Handle mobile keyboard with 100dvh / visualViewport
+    useEffect(() => {
+        const vv = window.visualViewport;
+        if (!vv) return;
+
+        const handleViewportChange = () => {
+            const offset = Math.max(0, window.innerHeight - (vv.height + vv.offsetTop));
+            if (panelRef.current) {
+                panelRef.current.style.bottom = `${offset}px`;
+            }
+        };
+
+        vv.addEventListener('resize', handleViewportChange);
+        vv.addEventListener('scroll', handleViewportChange);
+        return () => {
+            vv.removeEventListener('resize', handleViewportChange);
+            vv.removeEventListener('scroll', handleViewportChange);
+        };
+    }, []);
+
+    const handleTouchStart = (e) => {
+        touchStartY.current = e.touches[0].clientY;
+        touchDeltaY.current = 0;
+    };
+
+    const handleTouchMove = (e) => {
+        touchDeltaY.current = e.touches[0].clientY - touchStartY.current;
+    };
+
+    const handleTouchEnd = () => {
+        if (touchDeltaY.current > 40) {
+            onCloseMobile();
+        }
+        touchStartY.current = 0;
+        touchDeltaY.current = 0;
+    };
 
     const handleInputChange = (e) => {
         setDraft(e.target.value);
@@ -69,9 +109,30 @@ export default function TableChat({
     };
 
     return (
-        <aside className={`chat-panel ${isOpenMobile ? 'mobile-open' : ''}`} aria-label="Table Chat">
+        <aside
+            ref={panelRef}
+            className={`chat-panel ${isOpenMobile ? 'mobile-open' : ''}`}
+            aria-label="Table Chat"
+        >
+            {/* Drag-down handle for mobile sheet */}
+            <div
+                className="chat-drag-handle"
+                onTouchStart={handleTouchStart}
+                onTouchMove={handleTouchMove}
+                onTouchEnd={handleTouchEnd}
+                onClick={onCloseMobile}
+                aria-label="Drag down to close"
+            >
+                <div className="chat-drag-pill" />
+            </div>
+
             {/* Header */}
-            <div className="chat-header">
+            <div
+                className="chat-header"
+                onTouchStart={handleTouchStart}
+                onTouchMove={handleTouchMove}
+                onTouchEnd={handleTouchEnd}
+            >
                 <div className="chat-header-title">
                     <MessageSquare size={17} color="var(--accent-brass)" />
                     <span>Table Chatter & Log</span>

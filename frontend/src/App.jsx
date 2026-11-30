@@ -27,6 +27,7 @@ export default function App() {
           room={game.room}
           currentUserId={game.currentUserId}
           secretPeek={game.secretPeek}
+          roundRevealData={game.roundRevealData}
           typingUsers={game.typingUsers}
           reactions={game.reactions}
           unreadChatCount={game.unreadChatCount}

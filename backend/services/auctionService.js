@@ -1,5 +1,5 @@
 const mongoose = require('mongoose');
-const { getRandomBoxes, shuffle } = require('../game/boxesData');
+const { getRandomItemLots, shuffle } = require('../game/items');
 const {
   GAME_MODES,
   ROOM_STATUS,
@@ -30,20 +30,35 @@ function formatOrdinal(num) {
 
 class AuctionService {
   startRound(room) {
-    // Initialize boxes, insiders, and round-scoped chat tracking
+    // Initialize item lots, insiders, and round-scoped chat tracking
     room.currentRound += 1;
     room.status = ROOM_STATUS.BIDDING;
 
     const roundDuration = room.roundSeconds || GAME_CONFIG.ROUND_SECONDS;
 
     if (room.mode === GAME_MODES.ONE_VS_ONE) {
-      const boxes = getRandomBoxes(2);
+      const items = getRandomItemLots(2);
       room.roundData = {
-        boxes,
+        items,
+        boxes: items,
+        activeItem: items[0],
+        selectedItemIndex: 0,
         selectedBoxIndex: 0,
         insiderMap: {
-          [room.players[0].id]: { boxIndex: 0, box: boxes[0] },
-          [room.players[1].id]: { boxIndex: 1, box: boxes[1] }
+          [room.players[0].id]: {
+            itemIndex: 0,
+            conditionLabel: items[0].condition.label,
+            item: { name: items[0].name, icon: items[0].icon, basePrice: items[0].basePrice, clue: items[0].clue },
+            boxIndex: 0,
+            box: { title: items[0].name, description: items[0].condition.label, type: 'item' }
+          },
+          [room.players[1].id]: {
+            itemIndex: 1,
+            conditionLabel: items[1].condition.label,
+            item: { name: items[1].name, icon: items[1].icon, basePrice: items[1].basePrice, clue: items[1].clue },
+            boxIndex: 1,
+            box: { title: items[1].name, description: items[1].condition.label, type: 'item' }
+          }
         },
         chatSendersInRound: {},
         highestBid: GAME_CONFIG.BASE_BID,
@@ -52,18 +67,27 @@ class AuctionService {
         timeLeft: roundDuration
       };
     } else {
-      const [box] = getRandomBoxes(1);
+      const [item] = getRandomItemLots(1);
       const shuffledPlayers = shuffle(room.players);
       const insiderCount = room.players.length >= 5 ? 2 : 1;
       const insiders = shuffledPlayers.slice(0, insiderCount);
 
       const insiderMap = {};
       insiders.forEach((p) => {
-        insiderMap[p.id] = { boxIndex: 0, box };
+        insiderMap[p.id] = {
+          itemIndex: 0,
+          conditionLabel: item.condition.label,
+          item: { name: item.name, icon: item.icon, basePrice: item.basePrice, clue: item.clue },
+          boxIndex: 0,
+          box: { title: item.name, description: item.condition.label, type: 'item' }
+        };
       });
 
       room.roundData = {
-        boxes: [box],
+        items: [item],
+        boxes: [item],
+        activeItem: item,
+        selectedItemIndex: 0,
         selectedBoxIndex: 0,
         insiderMap,
         chatSendersInRound: {},
@@ -133,22 +157,33 @@ class AuctionService {
     player.powerUsed = true;
 
     if (room.mode === GAME_MODES.ONE_VS_ONE) {
-      room.roundData.selectedBoxIndex = room.roundData.selectedBoxIndex === 0 ? 1 : 0;
+      room.roundData.selectedItemIndex = room.roundData.selectedItemIndex === 0 ? 1 : 0;
+      room.roundData.selectedBoxIndex = room.roundData.selectedItemIndex;
+      room.roundData.activeItem = room.roundData.items[room.roundData.selectedItemIndex];
       return {
         room,
         powerType: POWER_TYPES.SWAP,
         actorName: player.name,
-        newBoxIndex: room.roundData.selectedBoxIndex
+        newItemIndex: room.roundData.selectedItemIndex,
+        newBoxIndex: room.roundData.selectedItemIndex
       };
     }
 
-    const activeBox = room.roundData.boxes[0];
-    room.roundData.insiderMap[player.id] = { boxIndex: 0, box: activeBox };
+    const activeItem = room.roundData.activeItem || room.roundData.items[0];
+    room.roundData.insiderMap[player.id] = {
+      itemIndex: 0,
+      conditionLabel: activeItem.condition.label,
+      item: { name: activeItem.name, icon: activeItem.icon, basePrice: activeItem.basePrice, clue: activeItem.clue },
+      boxIndex: 0,
+      box: { title: activeItem.name, description: activeItem.condition.label, type: 'item' }
+    };
     return {
       room,
       powerType: POWER_TYPES.PEEK,
       actorName: player.name,
-      secretBox: activeBox
+      conditionLabel: activeItem.condition.label,
+      item: { name: activeItem.name, icon: activeItem.icon, basePrice: activeItem.basePrice, clue: activeItem.clue },
+      secretBox: { title: activeItem.name, description: activeItem.condition.label, type: 'item' }
     };
   }
   // Resolve round outcome once timer hits 00s and persist match awards on final round
@@ -157,74 +192,62 @@ class AuctionService {
     if (!room || !room.roundData) return null;
 
     room.status = ROOM_STATUS.REVEAL;
-    const activeBox = room.roundData.boxes[room.roundData.selectedBoxIndex];
+    const activeItem = room.roundData.activeItem || room.roundData.items[room.roundData.selectedItemIndex || 0];
+    const condition = activeItem.condition;
+    const fine = condition.fine || 0;
+    const trueValue = Math.round(activeItem.basePrice * condition.multiplier) - fine;
+
     const winnerId = room.roundData.highestBidderId;
     let outcomeSummary = '';
+    let winnerAlias = 'Nobody';
+    let net = 0;
+    let headline = '';
 
     if (!winnerId) {
-      outcomeSummary = `No one bid on Box "${activeBox.title}" went to the bank!`;
+      outcomeSummary = `Kisi ne boli nahi lagayi! "${activeItem.name}" unsold reh gaya.`;
+      headline = `Nobody bid on "${activeItem.name}"! The lot returned to the seller.`;
     } else {
       const winner = room.players.find((p) => p.id === winnerId);
       if (!winner) {
-        outcomeSummary = `Winner left the table! Box "${activeBox.title}" returned to the vault.`;
+        outcomeSummary = `Winner table chhod kar chala gaya! "${activeItem.name}" wapas chala gaya.`;
+        headline = `Winner vanished! "${activeItem.name}" went unclaimed.`;
       } else {
+        winnerAlias = winner.name;
         const bidPaid = room.roundData.highestBid;
+        net = trueValue - bidPaid;
 
-        winner.cash -= bidPaid;
+        winner.cash += net;
         winner.stats.totalSpent += bidPaid;
-        winner.boxesWon.push(activeBox);
-
-        switch (activeBox.type) {
-          case BOX_TYPES.JACKPOT:
-            winner.cash += activeBox.value;
-            winner.stats.jackpotsWon += 1;
-            outcomeSummary = `🤑 ${winner.name} bought "${activeBox.title}" for ₹${bidPaid} and won +₹${activeBox.value}!`;
-            break;
-          case BOX_TYPES.BOMB: {
-            winner.cash += activeBox.value;
-            winner.stats.bombsWon += 1;
-            // Credit opponents who sent chat messages during this round for baiting a bomb buy
-            const chatSenders = room.roundData.chatSendersInRound || {};
-            room.players.forEach((p) => {
-              if (p.id !== winner.id && chatSenders[p.id] > 0) {
-                p.stats.successfulBluffs += chatSenders[p.id];
-              }
-            });
-            outcomeSummary = `💥 BOOM! ${winner.name} paid ₹${bidPaid} and uncovered "${activeBox.title}" (${activeBox.value})!`;
-            break;
-          }
-          case BOX_TYPES.STEAL: {
-            const richest = [...room.players]
-              .filter((p) => p.id !== winner.id)
-              .sort((a, b) => b.cash - a.cash)[0];
-            const stolen = richest ? Math.min(richest.cash, activeBox.value) : 0;
-            if (richest) {
-              richest.cash -= stolen;
-              if (stolen > 0) {
-                winner.stats.stealsInflicted.push({
-                  targetName: richest.name,
-                  amount: stolen,
-                  round: room.currentRound
-                });
-              }
+        if (net >= 0) {
+          winner.stats.jackpotsWon += 1;
+        } else {
+          winner.stats.bombsWon += 1;
+          const chatSenders = room.roundData.chatSendersInRound || {};
+          room.players.forEach((p) => {
+            if (p.id !== winner.id && chatSenders[p.id] > 0) {
+              p.stats.successfulBluffs += chatSenders[p.id];
             }
-            winner.cash += stolen;
-            outcomeSummary = `🥷 ${winner.name} opened "${activeBox.title}" and stole ₹${stolen} from ${richest ? richest.name : 'the bank'}!`;
-            break;
-          }
-          case BOX_TYPES.DOUBLE: {
-            const bonus = Math.floor(winner.cash * 0.5);
-            winner.cash += bonus;
-            outcomeSummary = `🚀 ${winner.name} unlocked "${activeBox.title}"! Purse boosted by +₹${bonus}!`;
-            break;
-          }
-          case BOX_TYPES.HALVE: {
-            const loss = Math.floor(winner.cash * 0.25);
-            winner.cash -= loss;
-            outcomeSummary = `🧿 ${winner.name} triggered "${activeBox.title}"! Lost ₹${loss} from their purse!`;
-            break;
-          }
+          });
         }
+
+        winner.boxesWon = winner.boxesWon || [];
+        winner.boxesWon.push({
+          title: activeItem.name,
+          type: net >= 0 ? 'jackpot' : 'bomb',
+          value: net
+        });
+
+        const templates = condition.headlines || [
+          '{winner} claims the lot with net ₹{amount}!'
+        ];
+        const template = templates[Math.floor(Math.random() * templates.length)];
+        headline = template
+          .replace(/{winner}/g, winnerAlias)
+          .replace(/{amount}/g, Math.abs(net).toLocaleString('en-IN'));
+
+        outcomeSummary = net >= 0
+          ? `🤑 ${winner.name} won "${activeItem.name}" (${condition.label}) for ₹${bidPaid}! Net Munafa: +₹${net} (True Value: ₹${trueValue})`
+          : `💥 ${winner.name} bought "${activeItem.name}" (${condition.label}) for ₹${bidPaid}! Net Loss: -₹${Math.abs(net)} (True Value: ₹${trueValue})`;
       }
     }
 
@@ -240,9 +263,22 @@ class AuctionService {
       await this.persistMatchResult(room, awards, rivalryHeadline);
     }
 
+    const publicItem = {
+      name: activeItem.name,
+      icon: activeItem.icon,
+      basePrice: activeItem.basePrice,
+      clue: activeItem.clue
+    };
+
     return {
       room,
-      revealedBox: activeBox,
+      revealedItem: publicItem,
+      revealedBox: { title: activeItem.name, type: net >= 0 ? 'jackpot' : 'bomb', value: net, description: condition.label },
+      conditionLabel: condition.label,
+      trueValue,
+      winnerAlias,
+      net,
+      headline,
       outcomeSummary,
       isGameOver,
       awards,

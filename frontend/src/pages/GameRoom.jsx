@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import {
     Copy,
     Play,
@@ -10,7 +10,8 @@ import {
     MessageSquare,
     LogOut,
     Sparkles,
-    Bomb
+    Bomb,
+    Share2
 } from 'lucide-react';
 import TableChat from '../components/TableChat';
 import GazetteCard from '../components/GazetteCard';
@@ -24,6 +25,7 @@ export default function GameRoom({
     room,
     currentUserId,
     secretPeek,
+    roundRevealData,
     typingUsers,
     reactions,
     unreadChatCount,
@@ -47,10 +49,41 @@ export default function GameRoom({
     const isHost = room.hostId === currentUserId;
     const is1v1 = room.mode === '1v1';
     const isCurrentHighestBidder = room.roundData?.highestBidderId === currentUserId;
+    const [revealCountdown, setRevealCountdown] = useState(7);
+
+    useEffect(() => {
+        if (!roundRevealData) {
+            setRevealCountdown(7);
+            return;
+        }
+        setRevealCountdown(7);
+        const interval = setInterval(() => {
+            setRevealCountdown((c) => Math.max(1, c - 1));
+        }, 1000);
+        return () => clearInterval(interval);
+    }, [roundRevealData]);
 
     const handleCopyCode = () => {
         navigator.clipboard.writeText(room.roomCode);
         addToast(`Invite code ${room.roomCode} copied to clipboard!`, 'success');
+    };
+
+    const handleShareInvite = async () => {
+        const inviteUrl = `${window.location.origin}${window.location.pathname}?room=${room.roomCode}`;
+        if (navigator.share) {
+            try {
+                await navigator.share({
+                    title: 'Join HeraPheri Club Table',
+                    text: `Join my private auction table #${room.roomCode} on HeraPheri Club!`,
+                    url: inviteUrl
+                });
+                return;
+            } catch (err) {
+                if (err.name === 'AbortError') return;
+            }
+        }
+        navigator.clipboard.writeText(inviteUrl);
+        addToast('Invite link copied to clipboard!', 'success');
     };
 
     const handleCustomBidSubmit = (e) => {
@@ -102,7 +135,7 @@ export default function GameRoom({
             )}
 
             {/* Left / Main Felt Table Column */}
-            <main className="arena-main">
+            <main className={`arena-main ${isChatOpenMobile ? 'sheet-open' : ''}`}>
                 {/* Top Bar */}
                 <header className="arena-topbar">
                     <div className="room-pill-group">
@@ -114,6 +147,16 @@ export default function GameRoom({
                         >
                             <span>ROOM #{room.roomCode}</span>
                             <Copy size={14} />
+                        </button>
+
+                        <button
+                            type="button"
+                            className="btn-secondary share-invite-btn"
+                            onClick={handleShareInvite}
+                            title="Share invite link"
+                        >
+                            <Share2 size={14} />
+                            <span>Share invite</span>
                         </button>
 
                         <span className="round-badge">
@@ -152,6 +195,10 @@ export default function GameRoom({
                         const isSelf = player.id === currentUserId;
                         const isLeading =
                             room.status === 'bidding' && room.roundData?.highestBidderId === player.id;
+                        const selfRemaining =
+                            isSelf && isLeading
+                                ? Math.max(0, player.cash - room.roundData.highestBid)
+                                : null;
 
                         return (
                             <div
@@ -165,6 +212,11 @@ export default function GameRoom({
                                     {player.id === room.hostId && <Crown size={14} color="var(--accent-brass)" />}
                                 </div>
                                 <div className="seat-cash">₹{player.cash.toLocaleString('en-IN')}</div>
+                                {selfRemaining !== null && (
+                                    <div className="seat-remaining">
+                                        Left: ₹{selfRemaining.toLocaleString('en-IN')}
+                                    </div>
+                                )}
                                 <div className="seat-tags">
                                     <span>{player.powerUsed ? 'Trump Used' : 'Trump Ready'}</span>
                                     {isLeading && <span style={{ color: 'var(--status-jackpot)' }}>• High Bid</span>}
@@ -224,33 +276,61 @@ export default function GameRoom({
                                     </div>
                                 </div>
 
+                                <div className="hud-user-balance">
+                                    <div className="bid-readout-label">
+                                        {isCurrentHighestBidder ? 'Bacha Hua Balance' : 'Your Balance'}
+                                    </div>
+                                    <div className="hud-balance-amount font-mono">
+                                        ₹{(isCurrentHighestBidder
+                                            ? Math.max(0, (selfPlayer?.cash || 0) - room.roundData.highestBid)
+                                            : (selfPlayer?.cash || 0)
+                                        ).toLocaleString('en-IN')}
+                                    </div>
+                                    {isCurrentHighestBidder && (
+                                        <div className="hud-balance-note">
+                                            (₹{room.roundData.highestBid.toLocaleString('en-IN')} bid mein laga hai)
+                                        </div>
+                                    )}
+                                </div>
+
                                 <div className={`timer-box ${room.roundData.timeLeft <= 8 ? 'urgent' : ''}`}>
                                     <Timer size={22} />
                                     <span>{String(room.roundData.timeLeft).padStart(2, '0')}s</span>
                                 </div>
                             </div>
 
-                            {/* Sealed Vault Cards */}
+                            {/* Item Lot Cards */}
                             <div className="vault-stage">
-                                {Array.from({ length: room.roundData.boxCount }).map((_, idx) => {
-                                    const isActiveBox = room.roundData.selectedBoxIndex === idx;
-                                    const label = is1v1 ? (idx === 0 ? 'VAULT A' : 'VAULT B') : 'TONIGHT’S VAULT';
+                                {(room.roundData.items && room.roundData.items.length > 0
+                                    ? room.roundData.items
+                                    : [room.roundData.item || { name: 'Auction Lot', icon: '📦', basePrice: 1000, clue: 'Shandar deal hai!' }]
+                                ).map((lotItem, idx) => {
+                                    const isActiveLot = (room.roundData.selectedItemIndex ?? room.roundData.selectedBoxIndex ?? 0) === idx;
+                                    const label = is1v1 ? (idx === 0 ? 'LOT A' : 'LOT B') : 'TONIGHT’S LOT';
 
                                     return (
                                         <div
                                             key={idx}
-                                            className={`vault-card ${isActiveBox ? 'active-target' : 'inactive-target'}`}
+                                            className={`vault-card item-card ${isActiveLot ? 'active-target' : 'inactive-target'}`}
                                         >
                                             <span className="vault-tag">
-                                                {isActiveBox ? `${label} • ON AUCTION` : `${label} • RESERVE`}
+                                                {isActiveLot ? `${label} • ON AUCTION` : `${label} • RESERVE`}
                                             </span>
-                                            <div className="vault-icon-circle">
-                                                <Lock size={28} />
+                                            <div className="item-icon-display">
+                                                <span className="item-emoji">{lotItem.icon || '📦'}</span>
                                             </div>
-                                            <h3 className="vault-title">Sealed Brass Vault</h3>
+                                            <h3 className="vault-title item-title">{lotItem.name}</h3>
+                                            <div className="item-market-price">
+                                                <span className="market-price-label">Market Price:</span>
+                                                <strong className="market-price-val font-mono">₹{(lotItem.basePrice || 0).toLocaleString('en-IN')}</strong>
+                                            </div>
+                                            <div className="item-seller-clue">
+                                                <span className="clue-tag">Seller Clue:</span>
+                                                <p className="clue-text">"{lotItem.clue}"</p>
+                                            </div>
                                             <p className="vault-subtitle">
-                                                {isActiveBox
-                                                    ? 'Highest bidder when the clock hits 00s claims the contents.'
+                                                {isActiveLot
+                                                    ? 'Highest bidder when the clock hits 00s claims this lot.'
                                                     : 'Held in reserve unless a Swap card is played.'}
                                             </p>
                                         </div>
@@ -258,29 +338,77 @@ export default function GameRoom({
                                 })}
                             </div>
 
+                            {/* Chat Ticker when chat is closed */}
+                            {!isChatOpenMobile && room.chatHistory && room.chatHistory.length > 0 && (
+                                <div
+                                    className="chat-ticker"
+                                    onClick={onOpenChatMobile}
+                                    role="button"
+                                    tabIndex={0}
+                                    aria-label="Recent messages. Tap to open chat."
+                                >
+                                    {room.chatHistory.slice(-2).map((msg) => (
+                                        <div key={msg.id} className="chat-ticker-line">
+                                            <span className="chat-ticker-sender">
+                                                {msg.type === 'system' ? '📢' : `${msg.senderName}:`}
+                                            </span>
+                                            <span className="chat-ticker-text">{msg.text}</span>
+                                        </div>
+                                    ))}
+                                </div>
+                            )}
+
                             {/* Confidential Insider Leak Banner (Only shown if this player is an insider or peeked) */}
-                            {secretPeek && (
+                            {secretPeek && (secretPeek.conditionLabel || secretPeek.box) && (
                                 <div className="insider-slip" role="status">
                                     <div>
                                         <div className="insider-slip-label">
                                             <Eye size={14} />
                                             <span>
                                                 Confidential Insider Intel{' '}
-                                                {is1v1 ? `(Vault ${secretPeek.boxIndex === 0 ? 'A' : 'B'})` : ''}
+                                                {is1v1 ? `(Lot ${secretPeek.itemIndex === 0 || secretPeek.boxIndex === 0 ? 'A' : 'B'})` : ''}
                                             </span>
                                         </div>
                                         <div className="insider-slip-content">
-                                            {secretPeek.box.title} — {secretPeek.box.description}
+                                            {secretPeek.item ? `${secretPeek.item.name}: ` : ''}
+                                            <strong style={{ color: 'var(--accent-brass)' }}>
+                                                {secretPeek.conditionLabel || secretPeek.box?.title}
+                                            </strong>
+                                            {secretPeek.box?.description && !secretPeek.conditionLabel ? ` — ${secretPeek.box.description}` : ''}
                                         </div>
                                     </div>
                                     <span className="vault-tag" style={{ marginBottom: 0 }}>
-                                        {secretPeek.box.type.toUpperCase()}
+                                        INSIDER SLIP
                                     </span>
                                 </div>
                             )}
 
                             {/* Bidding Controls & One-Time Power Card */}
                             <div className="bidding-console">
+                                <div className="console-balance-bar">
+                                    <div className="console-balance-item">
+                                        <span className="balance-label">Total Cash:</span>
+                                        <span className="balance-value font-mono">
+                                            ₹{(selfPlayer?.cash || 0).toLocaleString('en-IN')}
+                                        </span>
+                                    </div>
+                                    {isCurrentHighestBidder ? (
+                                        <div className="console-balance-item remaining-highlight">
+                                            <span className="balance-label">Bacha Hua Balance:</span>
+                                            <span className="balance-value font-mono">
+                                                ₹{Math.max(0, (selfPlayer?.cash || 0) - room.roundData.highestBid).toLocaleString('en-IN')}
+                                            </span>
+                                        </div>
+                                    ) : customBid && Number(customBid) >= minValidBid && Number(customBid) <= (selfPlayer?.cash || 0) ? (
+                                        <div className="console-balance-item remaining-preview">
+                                            <span className="balance-label">Bid ke baad bachega:</span>
+                                            <span className="balance-value font-mono">
+                                                ₹{((selfPlayer?.cash || 0) - Number(customBid)).toLocaleString('en-IN')}
+                                            </span>
+                                        </div>
+                                    ) : null}
+                                </div>
+
                                 {isCurrentHighestBidder && (
                                     <div
                                         className="highest-bidder-status"
@@ -293,11 +421,14 @@ export default function GameRoom({
                                             fontSize: '0.86rem',
                                             fontWeight: 600,
                                             textAlign: 'center',
-                                            marginBottom: '10px'
+                                            marginBottom: '8px'
                                         }}
                                         role="status"
                                     >
-                                        You hold the highest bid! Waiting for another player to outbid you.
+                                        <span>Highest bid aapki hai (₹{room.roundData.highestBid.toLocaleString('en-IN')})! </span>
+                                        <span style={{ color: '#fff', marginLeft: '6px' }}>
+                                            Bacha hua balance: <strong>₹{Math.max(0, (selfPlayer?.cash || 0) - room.roundData.highestBid).toLocaleString('en-IN')}</strong>
+                                        </span>
                                     </div>
                                 )}
 
@@ -366,32 +497,51 @@ export default function GameRoom({
                         </>
                     )}
 
-                    {/* STATE 3: VAULT REVEAL TRANSITION */}
-                    {room.status === 'reveal' && room.revealedBox && (
+                    {/* STATE 3: LOT REVEAL TRANSITION */}
+                    {room.status === 'reveal' && (
                         <div className="reveal-card">
-                            <div className="vault-tag">Vault Opened</div>
+                            <div className="vault-tag">Lot Revealed</div>
                             <div
                                 className="vault-icon-circle"
                                 style={{
                                     borderColor:
-                                        room.revealedBox.type === 'bomb' || room.revealedBox.type === 'halve'
+                                        room.revealedBox?.type === 'bomb' || (room.revealedBox?.value < 0)
                                             ? 'var(--status-bomb)'
                                             : 'var(--status-jackpot)',
                                     color:
-                                        room.revealedBox.type === 'bomb' || room.revealedBox.type === 'halve'
+                                        room.revealedBox?.type === 'bomb' || (room.revealedBox?.value < 0)
                                             ? 'var(--status-bomb)'
                                             : 'var(--status-jackpot)'
                                 }}
                             >
-                                {room.revealedBox.type === 'bomb' ? <Bomb size={30} /> : <Sparkles size={30} />}
+                                <span style={{ fontSize: '2.4rem' }}>{room.roundData?.item?.icon || '📦'}</span>
                             </div>
                             <h2 className="lobby-wait-title" style={{ marginBottom: '8px' }}>
-                                {room.revealedBox.title}
+                                {room.roundData?.item?.name || room.revealedBox?.title}
                             </h2>
                             <p style={{ color: 'var(--text-secondary)', marginBottom: '14px' }}>
                                 {room.outcomeSummary}
                             </p>
                             <div className="round-badge">Dealing next round in a few seconds...</div>
+
+                            {!isChatOpenMobile && room.chatHistory && room.chatHistory.length > 0 && (
+                                <div
+                                    className="chat-ticker"
+                                    onClick={onOpenChatMobile}
+                                    role="button"
+                                    tabIndex={0}
+                                    aria-label="Recent messages. Tap to open chat."
+                                >
+                                    {room.chatHistory.slice(-2).map((msg) => (
+                                        <div key={msg.id} className="chat-ticker-line">
+                                            <span className="chat-ticker-sender">
+                                                {msg.type === 'system' ? '📢' : `${msg.senderName}:`}
+                                            </span>
+                                            <span className="chat-ticker-text">{msg.text}</span>
+                                        </div>
+                                    ))}
+                                </div>
+                            )}
                         </div>
                     )}
 
@@ -414,6 +564,72 @@ export default function GameRoom({
                 onTypingChange={onTypingChange}
                 onSendReaction={onSendReaction}
             />
+
+            {/* FEATURE 1: Full-Screen Round Reveal Overlay */}
+            {roundRevealData && (
+                <div
+                    className={`round-reveal-overlay ${(roundRevealData.net !== undefined ? roundRevealData.net >= 0 : roundRevealData.vaultType === 'jackpot') ? 'type-jackpot' : 'type-bomb'}`}
+                    role="dialog"
+                    aria-modal="true"
+                    aria-label="Round Lot Reveal"
+                >
+                    <div className="reveal-vault-stage">
+                        <div className="reveal-vault-doors">
+                            <div className="vault-door vault-door-left" />
+                            <div className="vault-door vault-door-right" />
+                            <div className={`vault-content-glow ${(roundRevealData.net !== undefined ? roundRevealData.net >= 0 : roundRevealData.vaultType === 'jackpot') ? 'glow-jackpot' : 'glow-bomb'}`}>
+                                <div className="vault-content-icon">
+                                    {roundRevealData.item?.icon || ((roundRevealData.net !== undefined ? roundRevealData.net >= 0 : roundRevealData.vaultType === 'jackpot') ? '🤑' : '💣')}
+                                </div>
+                                <div className="vault-type-badge">
+                                    {roundRevealData.item?.name || 'LOT REVEALED'}
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div className="reveal-lot-details">
+                        <div className="reveal-condition-badge">
+                            Condition: <strong>{roundRevealData.conditionLabel || 'Verified'}</strong>
+                        </div>
+                        {roundRevealData.net !== undefined && (
+                            <div className={`reveal-net-badge ${roundRevealData.net >= 0 ? 'profit' : 'loss'}`}>
+                                {roundRevealData.net >= 0
+                                    ? `Net Profit: +₹${roundRevealData.net.toLocaleString('en-IN')}`
+                                    : `Net Loss: -₹${Math.abs(roundRevealData.net).toLocaleString('en-IN')}`}
+                            </div>
+                        )}
+                    </div>
+
+                    <div className="gazette-strip-container">
+                        <div className="gazette-strip-bar">
+                            <div className="gazette-strip-header">★ HERA PHERI GAZETTE FLASH ★</div>
+                            <h2 className="gazette-strip-headline">"{roundRevealData.headline}"</h2>
+                            <div className="gazette-strip-meta">
+                                <span>Winner: <strong>{roundRevealData.winnerAlias}</strong></span>
+                                {roundRevealData.trueValue !== undefined && (
+                                    <>
+                                        <span>•</span>
+                                        <span>True Value: ₹{roundRevealData.trueValue.toLocaleString('en-IN')}</span>
+                                    </>
+                                )}
+                                {roundRevealData.net !== undefined && (
+                                    <>
+                                        <span>•</span>
+                                        <span className={roundRevealData.net >= 0 ? 'net-profit-text' : 'net-loss-text'}>
+                                            Net: {roundRevealData.net >= 0 ? '+' : '-'}₹{Math.abs(roundRevealData.net).toLocaleString('en-IN')}
+                                        </span>
+                                    </>
+                                )}
+                            </div>
+                        </div>
+                    </div>
+
+                    <div className="reveal-next-round-timer">
+                        Next round in {revealCountdown}s
+                    </div>
+                </div>
+            )}
         </div>
     );
 }

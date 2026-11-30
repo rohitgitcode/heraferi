@@ -144,8 +144,24 @@ class RoomService {
       players: room.players,
       roundData: room.roundData
         ? {
-            boxCount: room.roundData.boxes.length,
-            selectedBoxIndex: room.roundData.selectedBoxIndex,
+            items: (room.roundData.items || []).map((it) => ({
+              name: it.name,
+              icon: it.icon,
+              basePrice: it.basePrice,
+              clue: it.clue
+            })),
+            item: room.roundData.activeItem
+              ? {
+                  name: room.roundData.activeItem.name,
+                  icon: room.roundData.activeItem.icon,
+                  basePrice: room.roundData.activeItem.basePrice,
+                  clue: room.roundData.activeItem.clue
+                }
+              : null,
+            itemCount: (room.roundData.items || []).length,
+            boxCount: (room.roundData.items || room.roundData.boxes || []).length,
+            selectedItemIndex: room.roundData.selectedItemIndex ?? room.roundData.selectedBoxIndex ?? 0,
+            selectedBoxIndex: room.roundData.selectedItemIndex ?? room.roundData.selectedBoxIndex ?? 0,
             highestBid: room.roundData.highestBid,
             highestBidderId: room.roundData.highestBidderId,
             highestBidderName: room.roundData.highestBidderName,
