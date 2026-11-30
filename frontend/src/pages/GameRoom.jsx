@@ -27,6 +27,8 @@ export default function GameRoom({
     typingUsers,
     reactions,
     unreadChatCount,
+    latestChatBanner,
+    onDismissChatBanner,
     isChatOpenMobile,
     onOpenChatMobile,
     onCloseChatMobile,
@@ -70,6 +72,35 @@ export default function GameRoom({
 
     return (
         <div className="arena-layout">
+            {/* Top Floating Chat Notification Pill */}
+            {latestChatBanner && (
+                <div
+                    className="top-chat-toast"
+                    role="alert"
+                    onClick={() => {
+                        onOpenChatMobile();
+                        onDismissChatBanner();
+                    }}
+                >
+                    <div className="top-chat-toast-content">
+                        <MessageSquare size={16} color="var(--accent-brass)" />
+                        <span className="top-chat-toast-sender">{latestChatBanner.senderName}:</span>
+                        <span className="top-chat-toast-text">{latestChatBanner.text}</span>
+                    </div>
+                    <button
+                        type="button"
+                        className="top-chat-toast-close"
+                        onClick={(e) => {
+                            e.stopPropagation();
+                            onDismissChatBanner();
+                        }}
+                        aria-label="Dismiss message preview"
+                    >
+                        ×
+                    </button>
+                </div>
+            )}
+
             {/* Left / Main Felt Table Column */}
             <main className="arena-main">
                 {/* Top Bar */}

@@ -14,8 +14,10 @@ export function useGameSocket(addToast) {
     const [reactions, setReactions] = useState([]);
     const [isChatOpenMobile, setIsChatOpenMobile] = useState(false);
     const [unreadChatCount, setUnreadChatCount] = useState(0);
+    const [latestChatBanner, setLatestChatBanner] = useState(null);
 
     const isChatOpenMobileRef = useRef(isChatOpenMobile);
+    const bannerTimeoutRef = useRef(null);
     useEffect(() => {
         isChatOpenMobileRef.current = isChatOpenMobile;
     }, [isChatOpenMobile]);
@@ -67,8 +69,16 @@ export function useGameSocket(addToast) {
             setRoom((prev) =>
                 prev ? { ...prev, chatHistory: [...(prev.chatHistory || []), message] } : prev
             );
-            if (message.type === 'user' && !isChatOpenMobileRef.current) {
-                setUnreadChatCount((c) => c + 1);
+            if (message.type === 'user') {
+                if (!isChatOpenMobileRef.current) {
+                    setUnreadChatCount((c) => c + 1);
+                    // Flash floating message preview at top
+                    setLatestChatBanner(message);
+                    if (bannerTimeoutRef.current) clearTimeout(bannerTimeoutRef.current);
+                    bannerTimeoutRef.current = setTimeout(() => {
+                        setLatestChatBanner(null);
+                    }, 4000);
+                }
             }
         };
 
@@ -195,6 +205,7 @@ export function useGameSocket(addToast) {
     const openMobileChat = () => {
         setIsChatOpenMobile(true);
         setUnreadChatCount(0);
+        setLatestChatBanner(null);
     };
 
     return {
@@ -204,6 +215,8 @@ export function useGameSocket(addToast) {
         typingUsers,
         reactions,
         unreadChatCount,
+        latestChatBanner,
+        dismissChatBanner: () => setLatestChatBanner(null),
         isChatOpenMobile,
         openMobileChat,
         closeMobileChat: () => setIsChatOpenMobile(false),

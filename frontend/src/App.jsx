@@ -30,6 +30,8 @@ export default function App() {
           typingUsers={game.typingUsers}
           reactions={game.reactions}
           unreadChatCount={game.unreadChatCount}
+          latestChatBanner={game.latestChatBanner}
+          onDismissChatBanner={game.dismissChatBanner}
           isChatOpenMobile={game.isChatOpenMobile}
           onOpenChatMobile={game.openMobileChat}
           onCloseChatMobile={game.closeMobileChat}

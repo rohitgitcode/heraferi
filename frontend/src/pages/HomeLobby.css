@@ -100,6 +100,26 @@
     font-weight: 700;
 }
 
+.btn-guide-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 6px 12px;
+    background-color: var(--bg-elevated);
+    border: 1px solid var(--accent-brass);
+    border-radius: var(--radius-pill);
+    color: var(--accent-brass);
+    font-size: 0.8rem;
+    font-weight: 600;
+    cursor: pointer;
+    transition: all 0.15s ease;
+}
+
+.btn-guide-pill:hover {
+    background-color: var(--accent-brass-muted);
+    transform: translateY(-1px);
+}
+
 .form-group {
     display: flex;
     flex-direction: column;
@@ -333,18 +353,71 @@
 
 @media (max-width: 480px) {
     .lobby-shell {
-        padding: 20px 16px 36px;
+        padding: 16px 14px calc(24px + env(safe-area-inset-bottom, 0px));
+        gap: 20px;
+    }
+
+    .club-masthead {
+        padding-bottom: 14px;
+        gap: 10px;
+    }
+
+    .club-title {
+        font-size: 1.85rem;
+    }
+
+    .club-subtitle {
+        font-size: 0.88rem;
     }
 
     .desk-card {
-        padding: 20px 16px;
+        padding: 16px 14px;
+        border-radius: var(--radius-md);
+    }
+
+    .desk-card-title {
+        font-size: 1.25rem;
     }
 
     .mode-selector-grid {
         grid-template-columns: 1fr;
+        gap: 8px;
+    }
+
+    .mode-option {
+        padding: 12px 14px;
+    }
+
+    .timer-pill-group {
+        grid-template-columns: repeat(2, 1fr);
+        gap: 6px;
+    }
+
+    .timer-pill-option {
+        padding: 8px 6px;
+        font-size: 0.78rem;
     }
 
     .join-row {
         flex-direction: column;
+        gap: 8px;
+    }
+
+    .join-row button {
+        width: 100%;
+    }
+
+    .code-input {
+        font-size: 1.1rem;
+        padding: 11px;
+    }
+
+    .rule-tile {
+        padding: 14px 16px;
+    }
+
+    .club-creator-plaque {
+        font-size: 0.72rem;
+        gap: 6px;
     }
 }

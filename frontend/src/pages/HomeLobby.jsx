@@ -1,6 +1,8 @@
 import { useState, useEffect } from 'react';
-import { Crown, Users, Swords, ArrowRight, Newspaper, ShieldAlert } from 'lucide-react';
+import { Crown, Users, Swords, ArrowRight, Newspaper, ShieldAlert, HelpCircle } from 'lucide-react';
 import { verifyRoomCode, fetchRecentMatches } from '../services/api';
+import ProductTour from '../components/ProductTour';
+import PwaInstallBanner from '../components/PwaInstallBanner';
 import './HomeLobby.css';
 
 /**
@@ -14,6 +16,9 @@ export default function HomeLobby({ onCreateRoom, onJoinRoom, addToast }) {
     const [roomCodeInput, setRoomCodeInput] = useState('');
     const [isSubmitting, setIsSubmitting] = useState(false);
     const [recentMatches, setRecentMatches] = useState([]);
+    const [isTourOpen, setIsTourOpen] = useState(() => {
+        return !localStorage.getItem('herapheri_tour_completed');
+    });
 
     const ROUND_TIMER_OPTIONS = [
         { seconds: 15, label: '15s Blitz' },
@@ -26,6 +31,11 @@ export default function HomeLobby({ onCreateRoom, onJoinRoom, addToast }) {
         // Load recent match headlines from MongoDB for the Club Gazette
         fetchRecentMatches().then((matches) => setRecentMatches(matches));
     }, []);
+
+    const handleCloseTour = () => {
+        setIsTourOpen(false);
+        localStorage.setItem('herapheri_tour_completed', 'true');
+    };
 
     const handleHostSubmit = (e) => {
         e.preventDefault();
@@ -74,6 +84,12 @@ export default function HomeLobby({ onCreateRoom, onJoinRoom, addToast }) {
 
     return (
         <main className="lobby-shell">
+            {/* PWA Install Banner */}
+            <PwaInstallBanner />
+
+            {/* Interactive Product Demo / Tour Modal */}
+            <ProductTour isOpen={isTourOpen} onClose={handleCloseTour} />
+
             {/* Club Masthead */}
             <header className="club-masthead">
                 <div>
@@ -97,6 +113,15 @@ export default function HomeLobby({ onCreateRoom, onJoinRoom, addToast }) {
                 <div className="desk-card">
                     <div className="desk-card-header">
                         <h2 className="desk-card-title">Step Up to the Table</h2>
+                        <button
+                            type="button"
+                            className="btn-guide-pill"
+                            onClick={() => setIsTourOpen(true)}
+                            title="Interactive Guide / How to Play"
+                        >
+                            <HelpCircle size={15} />
+                            <span>How to Play</span>
+                        </button>
                     </div>
 
                     <div className="form-group">

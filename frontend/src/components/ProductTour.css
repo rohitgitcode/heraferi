@@ -1,0 +1,167 @@
+/* ==========================================================================
+   Product Tour & Demo Walkthrough Modal
+   ========================================================================== */
+
+.tour-backdrop {
+    position: fixed;
+    inset: 0;
+    z-index: 10000;
+    background-color: rgba(10, 12, 16, 0.82);
+    backdrop-filter: blur(6px);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 16px;
+    animation: tourFadeIn 0.2s ease-out;
+}
+
+.tour-card {
+    background-color: var(--bg-surface);
+    border: 2px solid var(--accent-brass);
+    border-radius: var(--radius-lg);
+    max-width: 500px;
+    width: 100%;
+    padding: 24px;
+    box-shadow: var(--shadow-card);
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+    animation: tourSlideUp 0.25s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.tour-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+}
+
+.tour-step-badge {
+    font-family: var(--font-mono);
+    font-size: 0.72rem;
+    font-weight: 700;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    color: var(--accent-brass);
+    background-color: var(--accent-brass-muted);
+    padding: 3px 10px;
+    border-radius: var(--radius-pill);
+}
+
+.tour-close-btn {
+    background: transparent;
+    border: none;
+    color: var(--text-muted);
+    cursor: pointer;
+    padding: 4px;
+    display: flex;
+    align-items: center;
+    transition: color 0.15s ease;
+}
+
+.tour-close-btn:hover {
+    color: var(--text-primary);
+}
+
+.tour-visual {
+    width: 64px;
+    height: 64px;
+    border-radius: 50%;
+    background-color: var(--bg-canvas);
+    border: 1px solid var(--border-strong);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: var(--accent-brass);
+    margin: 4px auto 0;
+}
+
+.tour-body {
+    text-align: center;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+
+.tour-title {
+    font-family: var(--font-display);
+    font-size: 1.4rem;
+    font-weight: 700;
+    color: var(--text-primary);
+}
+
+.tour-desc {
+    font-size: 0.9rem;
+    color: var(--text-secondary);
+    line-height: 1.5;
+}
+
+.tour-tip {
+    font-size: 0.82rem;
+    color: var(--accent-brass);
+    background-color: rgba(212, 175, 55, 0.08);
+    border: 1px dashed rgba(212, 175, 55, 0.35);
+    border-radius: var(--radius-sm);
+    padding: 8px 12px;
+    margin-top: 4px;
+    text-align: left;
+}
+
+.tour-dots {
+    display: flex;
+    justify-content: center;
+    gap: 6px;
+    margin: 4px 0;
+}
+
+.tour-dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background-color: var(--border-strong);
+    transition: background-color 0.2s ease, width 0.2s ease;
+}
+
+.tour-dot.active {
+    width: 22px;
+    border-radius: var(--radius-pill);
+    background-color: var(--accent-brass);
+}
+
+.tour-actions {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    border-top: 1px solid var(--border-subtle);
+    padding-top: 14px;
+}
+
+@keyframes tourFadeIn {
+    from { opacity: 0; }
+    to { opacity: 1; }
+}
+
+@keyframes tourSlideUp {
+    from {
+        opacity: 0;
+        transform: translateY(20px) scale(0.96);
+    }
+    to {
+        opacity: 1;
+        transform: translateY(0) scale(1);
+    }
+}
+
+@media (max-width: 480px) {
+    .tour-card {
+        padding: 18px 16px;
+    }
+
+    .tour-title {
+        font-size: 1.2rem;
+    }
+
+    .tour-desc {
+        font-size: 0.85rem;
+    }
+}
