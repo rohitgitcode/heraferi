@@ -109,7 +109,12 @@ function startRoundLoop(io, room) {
           }, REVEAL_MS);
         } else {
           setTimeout(() => {
-            io.to(room.roomCode).emit('room_updated', roomService.sanitizeRoomForPublic(result.room));
+            const currentRoom = roomService.getRoomByCode(room.roomCode);
+            if (currentRoom) {
+              const sanitized = roomService.sanitizeRoomForPublic(currentRoom);
+              io.to(room.roomCode).emit('match_ended', { room: sanitized });
+              io.to(room.roomCode).emit('room_updated', sanitized);
+            }
           }, REVEAL_MS);
         }
       }
@@ -119,10 +124,15 @@ function startRoundLoop(io, room) {
 
 module.exports = (io) => {
   io.on('connection', (socket) => {
-    socket.on('create_room', ({ playerName, mode, roundSeconds } = {}, callback) => {
+    socket.on('create_room', ({ playerName, mode, roundSeconds, totalRounds } = {}, callback) => {
       const safeName = typeof playerName === 'string' && playerName.trim() ? playerName.trim().slice(0, 16) : 'Player 1';
       const safeMode = mode === '1v1' ? '1v1' : 'group';
-      const room = roomService.createRoom({ hostName: safeName, mode: safeMode, roundSeconds });
+      const room = roomService.createRoom({
+        hostName: safeName,
+        mode: safeMode,
+        roundSeconds,
+        totalRounds
+      });
       const res = roomService.addPlayerToRoom({
         roomCode: room.roomCode,
         socketId: socket.id,
@@ -176,7 +186,7 @@ module.exports = (io) => {
         pushSystemChat(io, res.room, `🔄 ${res.actorName} ne ADLA-BADLI card chala! Active lot badal gaya!`);
         io.to(res.room.roomCode).emit('room_updated', roomService.sanitizeRoomForPublic(res.room));
       } else if (res.powerType === POWER_TYPES.PEEK) {
-        pushSystemChat(io, res.room, `🕵️ ${res.actorName} ne JASOOSI card use karke item ki asli condition jaani!`);
+        // Keep Jasoosi (Peek) completely secret — do not notify or broadcast to other players
         socket.emit('secret_peek', {
           itemIndex: 0,
           conditionLabel: res.conditionLabel,
@@ -184,7 +194,7 @@ module.exports = (io) => {
           boxIndex: 0,
           box: res.secretBox
         });
-        io.to(res.room.roomCode).emit('room_updated', roomService.sanitizeRoomForPublic(res.room));
+        socket.emit('room_updated', roomService.sanitizeRoomForPublic(res.room));
       }
       if (typeof callback === 'function') callback({ success: true });
     });

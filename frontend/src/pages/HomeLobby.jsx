@@ -40,6 +40,7 @@ export default function HomeLobby({ onCreateRoom, onJoinRoom, addToast }) {
     });
     const [selectedMode, setSelectedMode] = useState('group');
     const [selectedRoundSeconds, setSelectedRoundSeconds] = useState(20);
+    const [selectedTotalRounds, setSelectedTotalRounds] = useState(6);
     const [roomCodeInput, setRoomCodeInput] = useState('');
     const [isSubmitting, setIsSubmitting] = useState(false);
     const [recentMatches, setRecentMatches] = useState([]);
@@ -53,6 +54,8 @@ export default function HomeLobby({ onCreateRoom, onJoinRoom, addToast }) {
         { seconds: 30, label: '30s Tactical' },
         { seconds: 45, label: '45s Deep' }
     ];
+
+    const ROUND_COUNT_OPTIONS = [3, 5, 6, 10];
 
     useEffect(() => {
         // Load recent match headlines from MongoDB for the Club Gazette
@@ -89,10 +92,23 @@ export default function HomeLobby({ onCreateRoom, onJoinRoom, addToast }) {
             addToast('Round timer must be a whole number between 1 and 200 seconds.', 'error');
             return;
         }
+        const parsedRounds = Number(selectedTotalRounds);
+        if (!Number.isInteger(parsedRounds) || parsedRounds < 1 || parsedRounds > 20) {
+            addToast('Total rounds must be a whole number between 1 and 20.', 'error');
+            return;
+        }
         setIsSubmitting(true);
-        onCreateRoom({ playerName: cleanName, mode: selectedMode, roundSeconds: parsedSeconds }, () => {
-            setIsSubmitting(false);
-        });
+        onCreateRoom(
+            {
+                playerName: cleanName,
+                mode: selectedMode,
+                roundSeconds: parsedSeconds,
+                totalRounds: parsedRounds
+            },
+            () => {
+                setIsSubmitting(false);
+            }
+        );
     };
 
     const handleJoinSubmit = async (e) => {
@@ -285,26 +301,63 @@ export default function HomeLobby({ onCreateRoom, onJoinRoom, addToast }) {
                                         <button
                                             type="button"
                                             className={`mode-option ${selectedMode === 'group' ? 'selected' : ''}`}
-                                            onClick={() => setSelectedMode('group')}
+                                            onClick={() => {
+                                                setSelectedMode('group');
+                                                if (Number(selectedTotalRounds) === 5) setSelectedTotalRounds(6);
+                                            }}
                                         >
                                             <div className="mode-option-top">
                                                 <span>Group Table</span>
                                                 <Users size={16} color="var(--accent-brass)" />
                                             </div>
-                                            <div className="mode-option-meta">2–7 Players • 6 Rounds • Peek Card</div>
+                                            <div className="mode-option-meta">2–7 Players • Custom Rounds • Peek Card</div>
                                         </button>
 
                                         <button
                                             type="button"
                                             className={`mode-option ${selectedMode === '1v1' ? 'selected' : ''}`}
-                                            onClick={() => setSelectedMode('1v1')}
+                                            onClick={() => {
+                                                setSelectedMode('1v1');
+                                                if (Number(selectedTotalRounds) === 6) setSelectedTotalRounds(5);
+                                            }}
                                         >
                                             <div className="mode-option-top">
                                                 <span>1v1 Duel</span>
                                                 <Swords size={16} color="var(--accent-brass)" />
                                             </div>
-                                            <div className="mode-option-meta">2 Players • 5 Rounds • Swap Card</div>
+                                            <div className="mode-option-meta">2 Players • Custom Rounds • Swap Card</div>
                                         </button>
+                                    </div>
+                                </div>
+
+                                <div className="form-group">
+                                    <label className="form-label" htmlFor="custom-round-count">
+                                        Total Rounds (1–20)
+                                    </label>
+                                    <div className="timer-pill-group">
+                                        {ROUND_COUNT_OPTIONS.map((count) => (
+                                            <button
+                                                key={count}
+                                                type="button"
+                                                className={`timer-pill-option ${Number(selectedTotalRounds) === count ? 'selected' : ''}`}
+                                                onClick={() => setSelectedTotalRounds(count)}
+                                            >
+                                                {count} Rounds
+                                            </button>
+                                        ))}
+                                    </div>
+                                    <div className="timer-custom-row">
+                                        <input
+                                            id="custom-round-count"
+                                            type="number"
+                                            min={1}
+                                            max={20}
+                                            className="input-field font-mono"
+                                            placeholder="Custom rounds (1–20)"
+                                            value={selectedTotalRounds}
+                                            onChange={(e) => setSelectedTotalRounds(e.target.value)}
+                                        />
+                                        <span className="timer-custom-unit">rounds</span>
                                     </div>
                                 </div>
 
@@ -445,7 +498,7 @@ export default function HomeLobby({ onCreateRoom, onJoinRoom, addToast }) {
                     <div className="rule-step">02 / LIVE AUCTION</div>
                     <div className="rule-heading">20-Second Bidding War</div>
                     <p className="rule-desc">
-                        Raise the stakes before the hammer drops. Last-second bids reset the clock to 8s.
+                        Raise the stakes before the hammer drops. Last-second bids reset the clock to 16s.
                     </p>
                 </div>
                 <div className="rule-tile">

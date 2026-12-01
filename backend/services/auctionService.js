@@ -232,7 +232,12 @@ class AuctionService {
 
         winner.boxesWon = winner.boxesWon || [];
         winner.boxesWon.push({
+          round: room.currentRound,
           title: activeItem.name,
+          icon: activeItem.icon || '📦',
+          conditionLabel: condition.label,
+          bidPaid,
+          trueValue,
           type: net >= 0 ? 'jackpot' : 'bomb',
           value: net
         });
@@ -260,6 +265,8 @@ class AuctionService {
       room.players.sort((a, b) => b.cash - a.cash);
       awards = this.computeAwards(room);
       rivalryHeadline = await this.generateRivalryHeadline(room);
+      room.awards = awards;
+      room.rivalryHeadline = rivalryHeadline;
       await this.persistMatchResult(room, awards, rivalryHeadline);
     }
 

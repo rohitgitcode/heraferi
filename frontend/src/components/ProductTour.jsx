@@ -22,7 +22,7 @@ const TOUR_STEPS = [
     title: 'Place Bids & Anti-Snipe',
     icon: <Gavel size={28} />,
     desc: 'Use quick increment buttons (+₹50, +₹100) or enter a custom bid before the 20s clock hits 00s. You cannot bid twice in a row—someone must outbid you first.',
-    tip: '⏱️ Anti-Snipe Rule: Any bid in the last 8 seconds immediately resets the clock to 8s!'
+    tip: '⏱️ Anti-Snipe Rule: Any bid in the last 16 seconds immediately resets the clock to 16s!'
   },
   {
     step: '04 / POWER TRUMP CARDS',

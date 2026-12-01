@@ -3,18 +3,20 @@ import {
     Copy,
     Play,
     Timer,
-    Lock,
     Eye,
     Repeat,
     Crown,
     MessageSquare,
     LogOut,
-    Sparkles,
-    Bomb,
-    Share2
+    Share2,
+    Package,
+    Volume2,
+    VolumeX
 } from 'lucide-react';
 import TableChat from '../components/TableChat';
 import GazetteCard from '../components/GazetteCard';
+import InventoryDrawer from '../components/InventoryDrawer';
+import soundEngine from '../utils/soundEngine';
 import './GameRoom.css';
 
 /**
@@ -44,6 +46,8 @@ export default function GameRoom({
     addToast
 }) {
     const [customBid, setCustomBid] = useState('');
+    const [isInventoryOpen, setIsInventoryOpen] = useState(false);
+    const [isMuted, setIsMuted] = useState(() => soundEngine.isMuted());
 
     const selfPlayer = room.players.find((p) => p.id === currentUserId);
     const isHost = room.hostId === currentUserId;
@@ -52,16 +56,25 @@ export default function GameRoom({
     const [revealCountdown, setRevealCountdown] = useState(7);
 
     useEffect(() => {
-        if (!roundRevealData) {
-            setRevealCountdown(7);
-            return;
-        }
-        setRevealCountdown(7);
+        if (!roundRevealData) return;
+        const resetTimer = setTimeout(() => setRevealCountdown(7), 0);
         const interval = setInterval(() => {
             setRevealCountdown((c) => Math.max(1, c - 1));
         }, 1000);
-        return () => clearInterval(interval);
+        return () => {
+            clearTimeout(resetTimer);
+            clearInterval(interval);
+        };
     }, [roundRevealData]);
+
+    const handleToggleMute = () => {
+        const nextMuted = soundEngine.setMuted(!isMuted);
+        setIsMuted(nextMuted);
+        if (!nextMuted) {
+            soundEngine.unlock();
+            soundEngine.playBidTap();
+        }
+    };
 
     const handleCopyCode = () => {
         navigator.clipboard.writeText(room.roomCode);
@@ -104,7 +117,7 @@ export default function GameRoom({
             : room.roundData?.highestBid || 50;
 
     return (
-        <div className="arena-layout">
+        <div className="arena-layout" onPointerDown={() => soundEngine.unlock()}>
             {/* Top Floating Chat Notification Pill */}
             {latestChatBanner && (
                 <div
@@ -161,12 +174,35 @@ export default function GameRoom({
 
                         <span className="round-badge">
                             {room.status === 'lobby'
-                                ? `${room.mode.toUpperCase()} • ${room.players.length}/${room.maxPlayers} SEATED${room.roundSeconds ? ` • ${room.roundSeconds}s/ROUND` : ''}`
+                                ? `${room.mode.toUpperCase()} • ${room.players.length}/${room.maxPlayers} SEATED • ${room.totalRounds} ROUNDS${room.roundSeconds ? ` • ${room.roundSeconds}s` : ''}`
                                 : `ROUND ${room.currentRound} OF ${room.totalRounds}`}
                         </span>
                     </div>
 
                     <div className="topbar-actions">
+                        <button
+                            type="button"
+                            className="topbar-icon-btn"
+                            onClick={() => setIsInventoryOpen(true)}
+                            title="Mera Maal (Won Lots & P&L)"
+                        >
+                            <Package size={16} color="var(--accent-brass)" />
+                            <span className="topbar-btn-label">Mera Maal</span>
+                            <span className="inventory-count-badge">
+                                {selfPlayer?.boxesWon?.length || 0}
+                            </span>
+                        </button>
+
+                        <button
+                            type="button"
+                            className={`topbar-icon-btn ${isMuted ? 'is-muted' : ''}`}
+                            onClick={handleToggleMute}
+                            title={isMuted ? 'Unmute Sound Effects' : 'Mute Sound Effects'}
+                            aria-label={isMuted ? 'Unmute Sound Effects' : 'Mute Sound Effects'}
+                        >
+                            {isMuted ? <VolumeX size={16} /> : <Volume2 size={16} color="var(--accent-brass)" />}
+                        </button>
+
                         <button
                             type="button"
                             className="mobile-chat-toggle"
@@ -626,10 +662,19 @@ export default function GameRoom({
                     </div>
 
                     <div className="reveal-next-round-timer">
-                        Next round in {revealCountdown}s
+                        {room.currentRound >= room.totalRounds
+                            ? `Final Club Gazette in ${revealCountdown}s`
+                            : `Next round in ${revealCountdown}s`}
                     </div>
                 </div>
             )}
+
+            {/* Mera Maal Inventory Drawer */}
+            <InventoryDrawer
+                isOpen={isInventoryOpen}
+                onClose={() => setIsInventoryOpen(false)}
+                player={selfPlayer}
+            />
         </div>
     );
 }

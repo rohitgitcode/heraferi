@@ -1,0 +1,244 @@
+/* ==========================================================================
+   Mera Maal — Player Won Lots Inventory Drawer / Bottom Sheet
+   ========================================================================== */
+
+.inventory-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 2500;
+  background-color: rgba(10, 12, 16, 0.72);
+  backdrop-filter: blur(4px);
+  display: flex;
+  justify-content: flex-end;
+  animation: invFadeIn 0.2s ease-out;
+}
+
+.inventory-drawer {
+  width: 100%;
+  max-width: 400px;
+  height: 100%;
+  height: 100dvh;
+  background-color: var(--bg-surface);
+  border-left: 2px solid var(--accent-brass);
+  display: flex;
+  flex-direction: column;
+  box-shadow: var(--shadow-card);
+  animation: invSlideInRight 0.24s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.inventory-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 16px 18px;
+  background-color: var(--bg-elevated);
+  border-bottom: 1px solid var(--border-subtle);
+}
+
+.inventory-title-group {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.inventory-title {
+  font-family: var(--font-display);
+  font-size: 1.2rem;
+  font-weight: 700;
+  color: var(--accent-brass);
+}
+
+.inventory-close-btn {
+  background: transparent;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-sm);
+  color: var(--text-secondary);
+  cursor: pointer;
+  padding: 5px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.inventory-close-btn:hover {
+  color: var(--text-primary);
+  border-color: var(--accent-brass);
+}
+
+.inventory-summary-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+  padding: 14px 16px;
+  background-color: var(--bg-canvas);
+  border-bottom: 1px solid var(--border-subtle);
+}
+
+.inventory-stat-card {
+  background-color: var(--bg-surface);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-sm);
+  padding: 8px 10px;
+  text-align: center;
+}
+
+.inventory-stat-label {
+  font-size: 0.68rem;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--text-muted);
+  margin-bottom: 2px;
+}
+
+.inventory-stat-val {
+  font-family: var(--font-mono);
+  font-weight: 700;
+  font-size: 0.92rem;
+  color: var(--text-primary);
+}
+
+.inventory-stat-val.profit {
+  color: var(--status-jackpot);
+}
+
+.inventory-stat-val.loss {
+  color: var(--status-bomb);
+}
+
+.inventory-list {
+  flex: 1;
+  overflow-y: auto;
+  padding: 14px 16px calc(18px + env(safe-area-inset-bottom, 0px));
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.inventory-empty {
+  margin: auto;
+  text-align: center;
+  padding: 28px 16px;
+  color: var(--text-secondary);
+  font-size: 0.9rem;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+}
+
+.inventory-lot-card {
+  background-color: var(--bg-canvas);
+  border: 1px solid var(--border-strong);
+  border-left-width: 4px;
+  border-radius: var(--radius-md);
+  padding: 12px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.inventory-lot-card.lot-profit {
+  border-left-color: var(--status-jackpot);
+}
+
+.inventory-lot-card.lot-loss {
+  border-left-color: var(--status-bomb);
+}
+
+.inventory-lot-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.inventory-lot-identity {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.inventory-lot-icon {
+  font-size: 1.4rem;
+  line-height: 1;
+  flex-shrink: 0;
+}
+
+.inventory-lot-name {
+  font-weight: 700;
+  font-size: 0.94rem;
+  color: var(--text-primary);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.inventory-net-pill {
+  font-family: var(--font-mono);
+  font-size: 0.8rem;
+  font-weight: 700;
+  padding: 3px 8px;
+  border-radius: var(--radius-pill);
+  flex-shrink: 0;
+}
+
+.inventory-net-pill.profit {
+  background-color: var(--status-jackpot-bg);
+  color: var(--status-jackpot);
+  border: 1px solid rgba(46, 204, 113, 0.35);
+}
+
+.inventory-net-pill.loss {
+  background-color: var(--status-bomb-bg);
+  color: var(--status-bomb);
+  border: 1px solid rgba(231, 76, 60, 0.35);
+}
+
+.inventory-lot-condition {
+  font-size: 0.78rem;
+  color: var(--accent-brass);
+  font-weight: 600;
+}
+
+.inventory-lot-meta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-family: var(--font-mono);
+  font-size: 0.74rem;
+  color: var(--text-muted);
+}
+
+@keyframes invFadeIn {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+@keyframes invSlideInRight {
+  from { transform: translateX(100%); }
+  to { transform: translateX(0); }
+}
+
+@keyframes invSlideUp {
+  from { transform: translateY(100%); }
+  to { transform: translateY(0); }
+}
+
+@media (max-width: 600px) {
+  .inventory-backdrop {
+    align-items: flex-end;
+    justify-content: center;
+  }
+
+  .inventory-drawer {
+    max-width: 100%;
+    height: auto;
+    max-height: 78dvh;
+    border-left: none;
+    border-top: 2px solid var(--accent-brass);
+    border-radius: var(--radius-lg) var(--radius-lg) 0 0;
+    animation: invSlideUp 0.25s cubic-bezier(0.16, 1, 0.3, 1);
+  }
+}

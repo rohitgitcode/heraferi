@@ -144,6 +144,45 @@
     display: flex;
     align-items: center;
     gap: 10px;
+    flex-wrap: wrap;
+}
+
+.topbar-icon-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 7px 11px;
+    background-color: var(--bg-elevated);
+    border: 1px solid var(--border-strong);
+    border-radius: var(--radius-md);
+    color: var(--text-primary);
+    font-size: 0.84rem;
+    font-weight: 600;
+    cursor: pointer;
+    transition: border-color 0.15s ease, background-color 0.15s ease;
+}
+
+.topbar-icon-btn:hover {
+    border-color: var(--accent-brass);
+}
+
+.topbar-icon-btn.is-muted {
+    color: var(--text-muted);
+}
+
+.inventory-count-badge {
+    min-width: 18px;
+    height: 18px;
+    padding: 0 5px;
+    border-radius: var(--radius-pill);
+    background-color: var(--accent-brass-muted);
+    color: var(--accent-brass);
+    font-family: var(--font-mono);
+    font-size: 0.72rem;
+    font-weight: 700;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
 }
 
 .mobile-chat-toggle {
@@ -760,6 +799,7 @@
     .arena-topbar {
         padding-bottom: 10px;
         gap: 8px;
+        flex-wrap: wrap;
     }
 
     .room-pill-group {
@@ -778,6 +818,17 @@
 
     .topbar-actions {
         gap: 6px;
+        width: 100%;
+        justify-content: flex-end;
+    }
+
+    .topbar-icon-btn {
+        padding: 6px 9px;
+        font-size: 0.78rem;
+    }
+
+    .topbar-btn-label {
+        display: inline;
     }
 
     .mobile-chat-toggle {

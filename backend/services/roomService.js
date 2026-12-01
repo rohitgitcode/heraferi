@@ -12,7 +12,7 @@ function generateUniqueCode() {
 }
 
 class RoomService {
-  createRoom({ hostName, mode = 'group', roundSeconds }) {
+  createRoom({ hostName, mode = 'group', roundSeconds, totalRounds }) {
     const roomCode = generateUniqueCode();
     const is1v1 = mode === '1v1';
     const parsedDuration = Number(roundSeconds);
@@ -23,18 +23,29 @@ class RoomService {
         ? parsedDuration
         : GAME_CONFIG.ROUND_SECONDS;
 
+    const defaultRounds = is1v1 ? 5 : 6;
+    const parsedRounds = Number(totalRounds);
+    const validTotalRounds =
+      Number.isInteger(parsedRounds) &&
+      parsedRounds >= GAME_CONFIG.MIN_ROUNDS &&
+      parsedRounds <= GAME_CONFIG.MAX_ROUNDS
+        ? parsedRounds
+        : defaultRounds;
+
     const room = {
       roomCode,
       mode,
       status: 'lobby', // 'lobby' | 'bidding' | 'reveal' | 'ended'
       hostId: null, // Will be bound when host connects via Socket
       maxPlayers: is1v1 ? 2 : 7,
-      totalRounds: is1v1 ? 5 : 6,
+      totalRounds: validTotalRounds,
       currentRound: 0,
       roundSeconds: validRoundSeconds,
       startingCash: is1v1 ? 1500 : 1000,
       players: [],
       roundData: null,
+      awards: [],
+      rivalryHeadline: '',
       chatHistory: [],
       timerInterval: null,
       createdAt: Date.now()
@@ -168,6 +179,8 @@ class RoomService {
             timeLeft: room.roundData.timeLeft
           }
         : null,
+      awards: room.awards || [],
+      rivalryHeadline: room.rivalryHeadline || '',
       chatHistory: room.chatHistory
     };
   }

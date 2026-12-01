@@ -1,5 +1,6 @@
 import { useState, useEffect, useRef } from 'react';
 import socket from '../services/socket';
+import soundEngine from '../utils/soundEngine';
 
 /**
  * Encapsulates real-time Socket.io event subscriptions, game state,
@@ -41,7 +42,10 @@ export function useGameSocket(addToast) {
                 currentRoundRef.current !== 0 && currentRoundRef.current !== updatedRoom.currentRound;
             currentRoundRef.current = updatedRoom.currentRound;
 
-            if (isNewRound && updatedRoom.status === 'bidding') {
+            if (updatedRoom.status === 'ended') {
+                setRoundRevealData(null);
+                setSecretPeek(null);
+            } else if (isNewRound && updatedRoom.status === 'bidding') {
                 // If a new bidding round starts and no new peek was received for it yet, clear stale peek
                 if (!newPeekReceivedRef.current) {
                     setSecretPeek(null);
@@ -50,6 +54,15 @@ export function useGameSocket(addToast) {
             }
 
             setRoom((prev) => {
+                if (
+                    prev?.roundData &&
+                    updatedRoom.roundData &&
+                    updatedRoom.status === 'bidding' &&
+                    updatedRoom.roundData.highestBidderId &&
+                    updatedRoom.roundData.highestBid > prev.roundData.highestBid
+                ) {
+                    soundEngine.playBidTap();
+                }
                 if (isNewRound && updatedRoom.status === 'bidding') {
                     // Reset stale reveal flags from previous round
                     return {
@@ -58,11 +71,21 @@ export function useGameSocket(addToast) {
                         outcomeSummary: null
                     };
                 }
+                if (updatedRoom.status === 'ended' && prev) {
+                    return {
+                        ...updatedRoom,
+                        awards: updatedRoom.awards?.length ? updatedRoom.awards : prev.awards || [],
+                        rivalryHeadline: updatedRoom.rivalryHeadline || prev.rivalryHeadline || ''
+                    };
+                }
                 return updatedRoom;
             });
         };
 
         const onTimerTick = ({ timeLeft }) => {
+            if (timeLeft > 0 && timeLeft <= 5) {
+                soundEngine.playHeartbeatTick();
+            }
             setRoom((prev) =>
                 prev?.roundData ? { ...prev, roundData: { ...prev.roundData, timeLeft } } : prev
             );
@@ -128,8 +151,26 @@ export function useGameSocket(addToast) {
             }, 2400);
         };
 
-        const onRoundReveal = (data) => setRoundRevealData(data);
+        const onRoundReveal = (data) => {
+            soundEngine.playHammerBang();
+            if (data.winnerAlias && data.winnerAlias !== 'Nobody') {
+                if ((data.net ?? 0) >= 0) {
+                    soundEngine.playCashRegister();
+                } else {
+                    const isPolice = /police|chori|seized|raid/i.test(data.conditionLabel || '');
+                    soundEngine.playPoliceSiren(isPolice);
+                }
+            }
+            setRoundRevealData(data);
+        };
         const onRoundStart = () => setRoundRevealData(null);
+        const onMatchEnded = ({ room: finalRoom }) => {
+            setRoundRevealData(null);
+            setSecretPeek(null);
+            if (finalRoom) {
+                setRoom(finalRoom);
+            }
+        };
 
         socket.on('connect', onConnect);
         socket.on('connect_error', onConnectError);
@@ -139,6 +180,7 @@ export function useGameSocket(addToast) {
         socket.on('round_reveal', onRoundReveal);
         socket.on('round_start', onRoundStart);
         socket.on('round_revealed', onRoundRevealed);
+        socket.on('match_ended', onMatchEnded);
         socket.on('receive_message', onReceiveMessage);
         socket.on('player_typing', onPlayerTyping);
         socket.on('receive_reaction', onReceiveReaction);
@@ -152,6 +194,7 @@ export function useGameSocket(addToast) {
             socket.off('round_reveal', onRoundReveal);
             socket.off('round_start', onRoundStart);
             socket.off('round_revealed', onRoundRevealed);
+            socket.off('match_ended', onMatchEnded);
             socket.off('receive_message', onReceiveMessage);
             socket.off('player_typing', onPlayerTyping);
             socket.off('receive_reaction', onReceiveReaction);
@@ -171,10 +214,10 @@ export function useGameSocket(addToast) {
         });
     };
 
-    const createRoom = ({ playerName: alias, mode, roundSeconds }, done) => {
+    const createRoom = ({ playerName: alias, mode, roundSeconds, totalRounds }, done) => {
         setPlayerName(alias);
         ensureConnected(() => {
-            socket.emit('create_room', { playerName: alias, mode, roundSeconds }, (res) => {
+            socket.emit('create_room', { playerName: alias, mode, roundSeconds, totalRounds }, (res) => {
                 if (done) done();
                 if (res?.error) return addToast(res.error, 'error');
                 setRoom(res.room);

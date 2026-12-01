@@ -1,7 +1,7 @@
 const { GAME_CONFIG } = require('../constants/gameEnums');
 
 const validateCreateRoom = (req, res, next) => {
-  const { playerName, mode, roundSeconds } = req.body;
+  const { playerName, mode, roundSeconds, totalRounds } = req.body;
 
   if (!playerName || typeof playerName !== 'string' || playerName.trim().length < 2) {
     return res.status(400).json({
@@ -32,6 +32,21 @@ const validateCreateRoom = (req, res, next) => {
     req.body.roundSeconds = parsedSeconds;
   } else {
     req.body.roundSeconds = GAME_CONFIG.ROUND_SECONDS;
+  }
+
+  if (totalRounds !== undefined && totalRounds !== null) {
+    const parsedRounds = Number(totalRounds);
+    if (
+      !Number.isInteger(parsedRounds) ||
+      parsedRounds < GAME_CONFIG.MIN_ROUNDS ||
+      parsedRounds > GAME_CONFIG.MAX_ROUNDS
+    ) {
+      return res.status(400).json({
+        success: false,
+        message: `Invalid rounds count. Must be between ${GAME_CONFIG.MIN_ROUNDS} and ${GAME_CONFIG.MAX_ROUNDS} rounds.`
+      });
+    }
+    req.body.totalRounds = parsedRounds;
   }
 
   req.body.playerName = playerName.trim();
